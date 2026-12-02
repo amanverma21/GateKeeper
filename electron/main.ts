@@ -7,6 +7,7 @@ import { caCertPath, installCAOnDevice, loadOrCreateCA } from './ca';
 import { ProxyService } from './proxy';
 import { McpServer } from './mcp';
 import { MacProxy, Simctl } from './ios';
+import { bootEmulator, createEmulator, listEmulators, stopEmulator } from './emulators';
 import { getMocks, getSettings, removeMock, setMocks, updateSettings, upsertMock } from './store';
 import { randomUUID } from 'node:crypto';
 import type { DeviceInfo, McpInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, Snapshot, StepProgress, TrafficEntry } from '../shared/types';
@@ -150,6 +151,9 @@ const startMcp = async (): Promise<void> => {
     disconnect,
     installCA: (serial) => installCert(serial),
     ios: () => simctl,
+    listEmulators: () => listEmulators(adb),
+    bootEmulator: (p, id) => bootEmulator(adb, p, id),
+    createEmulator: (req) => createEmulatorWithProgress(req),
     platformOf: async (serial) => (await listDevices()).find((d) => d.serial === serial)?.platform ?? 'android',
     traffic: () => [...history.values()],
     clearTraffic: () => {
@@ -350,12 +354,19 @@ const disconnect = async (): Promise<{ ok: boolean; error?: string }> => {
   return { ok: !error, error };
 };
 
+const createEmulatorWithProgress = (req: Parameters<typeof createEmulator>[1]) =>
+  createEmulator(adb, req, (step, detail, state = 'running') => progress({ step, detail, state }));
+
 const registerIpc = () => {
   ipcMain.handle('snapshot', snapshot);
   ipcMain.handle('devices', listDevices);
   ipcMain.handle('connect', (_e, serial: string) => connect(serial));
   ipcMain.handle('disconnect', disconnect);
   ipcMain.handle('installCA', (_e, serial: string) => installCert(serial));
+  ipcMain.handle('listEmulators', () => listEmulators(adb));
+  ipcMain.handle('bootEmulator', (_e, p: 'android' | 'ios', id: string) => bootEmulator(adb, p, id));
+  ipcMain.handle('stopEmulator', (_e, p: 'android' | 'ios', id: string) => stopEmulator(adb, p, id));
+  ipcMain.handle('createEmulator', (_e, req) => createEmulatorWithProgress(req));
   ipcMain.handle('setAdbPath', async (_e, p: string) => {
     updateSettings({ adbPath: p });
     initAdb();

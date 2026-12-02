@@ -102,6 +102,48 @@ export interface ProxyStatus {
   conditions: NetworkConditions;
 }
 
+export interface EmulatorInfo {
+  id: string; // Android: AVD name. iOS: simulator UDID.
+  name: string;
+  platform: 'android' | 'ios';
+  detail: string;
+  running: boolean;
+}
+
+export interface CreateChoices {
+  available: boolean;
+  devices: { id: string; name: string }[];
+  image?: string; // Android: the system image that will be used
+  runtime?: string; // iOS: the runtime that will be used
+  downloadLabel?: string; // Android: image that must be downloaded first
+  downloadSize?: string;
+  note?: string;
+}
+
+export interface EmulatorList {
+  android: EmulatorInfo[];
+  ios: EmulatorInfo[];
+  androidIssue?: string;
+  iosIssue?: string;
+  iosSupported: boolean;
+  create: { android: CreateChoices; ios: CreateChoices };
+}
+
+export interface CreateEmulatorRequest {
+  platform: 'android' | 'ios';
+  deviceId?: string;
+  name?: string;
+  allowDownload?: boolean;
+}
+
+export interface CreateEmulatorResult {
+  ok: boolean;
+  id?: string;
+  name?: string;
+  error?: string;
+  needsDownload?: { label: string; size: string };
+}
+
 export interface Snapshot {
   adbFound: boolean;
   adbPath: string;
@@ -139,6 +181,10 @@ export interface GateKeeperApi {
   setConditions(c: NetworkConditions): Promise<void>;
   replay(r: ReplayRequest): Promise<{ ok: boolean; error?: string; id?: string }>;
   setMcpEnabled(enabled: boolean): Promise<McpInfo>;
+  listEmulators(): Promise<EmulatorList>;
+  bootEmulator(platform: 'android' | 'ios', id: string): Promise<{ ok: boolean; error?: string }>;
+  stopEmulator(platform: 'android' | 'ios', id: string): Promise<{ ok: boolean; error?: string }>;
+  createEmulator(req: CreateEmulatorRequest): Promise<CreateEmulatorResult>;
   saveText(defaultName: string, content: string): Promise<{ ok: boolean; path?: string }>;
   onTraffic(cb: (e: TrafficEntry) => void): () => void;
   onStatus(cb: (s: ProxyStatus) => void): () => void;

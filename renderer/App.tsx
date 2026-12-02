@@ -6,6 +6,8 @@ import { Sidebar, type Page } from './components/Sidebar';
 import { TrafficPage } from './components/TrafficPage';
 import { MocksPage } from './components/MocksPage';
 import { NetworkPage } from './components/NetworkPage';
+import { EmulatorPanel } from './components/EmulatorPanel';
+import { Icon } from './components/Icon';
 import { SettingsPage } from './components/SettingsPage';
 import { MockEditor } from './components/MockEditor';
 import { Composer } from './components/Composer';
@@ -25,6 +27,7 @@ export const App = () => {
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [selectedSerial, setSelectedSerial] = useState('');
+  const [emulators, setEmulators] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -129,6 +132,9 @@ export const App = () => {
               Throttled: {cond.preset}
             </button>
           )}
+          <button className={emulators ? 'btn sm nodrag on' : 'btn sm nodrag'} onClick={() => setEmulators(!emulators)} aria-pressed={emulators} title="Start or create an emulator">
+            <Icon name="phone" size={13} /> Emulators
+          </button>
           {t.status?.running && (
             <span className="live nodrag" title={t.status.proxyAddress}>
               <i /> Proxy on :{t.status.port}
@@ -155,6 +161,7 @@ export const App = () => {
           {page === 'settings' && <SettingsPage t={t} prefs={prefs} update={update} resetPrefs={reset} serial={serial} showShortcuts={() => setShortcuts(true)} />}
         </main>
       </div>
+      {emulators && <EmulatorPanel t={t} onClose={() => setEmulators(false)} />}
 
       <Activity steps={t.steps} onClose={t.clearSteps} />
       <Toasts toasts={t.toasts} />

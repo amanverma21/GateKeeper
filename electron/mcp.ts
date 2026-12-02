@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import type { Adb } from './adb';
 import type { Simctl } from './ios';
-import type { DeviceInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, TrafficEntry } from '../shared/types';
+import type { CreateEmulatorRequest, CreateEmulatorResult, DeviceInfo, EmulatorList, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, TrafficEntry } from '../shared/types';
 
 // A small Model Context Protocol server (Streamable HTTP, JSON responses) so an AI assistant can drive GateKeeper.
 // It listens on 127.0.0.1 only and refuses browser origins, so web pages cannot reach it.
@@ -14,6 +14,9 @@ export interface McpHost {
   listDevices(): Promise<DeviceInfo[]>;
   adb(): Adb;
   ios(): Simctl;
+  listEmulators(): Promise<EmulatorList>;
+  bootEmulator(platform: 'android' | 'ios', id: string): Promise<{ ok: boolean; error?: string }>;
+  createEmulator(req: CreateEmulatorRequest): Promise<CreateEmulatorResult>;
   platformOf(serial: string): Promise<'android' | 'ios'>;
   connect(serial: string): Promise<{ ok: boolean; error?: string }>;
   disconnect(): Promise<{ ok: boolean; error?: string }>;
@@ -200,6 +203,31 @@ export const createTools = (h: McpHost): Tool[] => {
       description: 'List Android emulators and phones (via adb) and booted iOS simulators (macOS only). Each has a platform field.',
       inputSchema: obj({}),
       run: async () => h.listDevices(),
+    },
+    {
+      name: 'list_emulators',
+      description: 'List Android virtual devices and iOS simulators that can be started (running ones are marked), and which device models can be used to create a new one.',
+      inputSchema: obj({}),
+      run: async () => h.listEmulators(),
+    },
+    {
+      name: 'boot_emulator',
+      description: 'Start an Android virtual device (id = its name) or an iOS simulator (id = its UDID) from list_emulators. It appears in list_devices after a short boot.',
+      inputSchema: obj({ platform: { type: 'string', enum: ['android', 'ios'] }, id: str('Emulator name or simulator UDID.') }, ['platform', 'id']),
+      run: async (a) => {
+        const r = await h.bootEmulator(a.platform as 'android' | 'ios', String(a.id));
+        return r.ok ? { ok: true, note: 'Booting. Call list_devices in about 30 seconds.' } : fail(r.error ?? 'Could not start it');
+      },
+    },
+    {
+      name: 'create_emulator',
+      description: 'Create a new emulator when none exists. Android may need to download a system image (about 1.5 GB); that only happens with allowDownload true, so ask the user first.',
+      inputSchema: obj({ platform: { type: 'string', enum: ['android', 'ios'] }, deviceId: str('Device model from list_emulators create.*.devices. Optional.'), name: str('Optional name.'), allowDownload: bool('Allow the 1.5 GB Android image download.') }, ['platform']),
+      run: async (a) => {
+        const r = await h.createEmulator({ platform: a.platform as 'android' | 'ios', deviceId: a.deviceId as string | undefined, name: a.name as string | undefined, allowDownload: !!a.allowDownload });
+        if (r.needsDownload) return fail(`A system image is needed first: ${r.needsDownload.label}, about ${r.needsDownload.size}. Ask the user, then call again with allowDownload true.`);
+        return r.ok ? r : fail(r.error ?? 'Could not create it');
+      },
     },
     {
       name: 'start_capture',

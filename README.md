@@ -75,6 +75,17 @@ GateKeeper trusts its certificate inside the simulator (`xcrun simctl keychain`)
 
 While capturing, other apps on the Mac (browsers) also go through GateKeeper and may show certificate warnings. Stop capturing to go back to normal.
 
+## Start or create an emulator
+
+Press **Emulators** in the top bar to open the side panel. It lists your Android virtual devices and iOS simulators, each with a **Start** button (and **Stop** while running). A started device shows up in the device picker by itself.
+
+No emulator yet? **New** creates one for you:
+
+- **iOS:** pick a device model and GateKeeper creates the simulator with the newest iOS runtime that supports it.
+- **Android:** pick a device model. If no system image is installed, GateKeeper asks before downloading one (about 1.5 GB, once) and accepts Google's SDK license on your click.
+
+Needs Android Studio's SDK for Android (with the command-line tools for creating) and Xcode for iOS.
+
 ## Mocks
 
 Open **Mocks**, or press **Mock response** on any captured call. A mock can:
@@ -98,7 +109,7 @@ GateKeeper must be open for the tools to work.
 
 | Area | Tools |
 | --- | --- |
-| Capture | `get_status`, `list_devices`, `start_capture`, `stop_capture`, `install_certificate`, `get_certificate` |
+| Capture | `get_status`, `list_devices`, `list_emulators`, `boot_emulator`, `create_emulator`, `start_capture`, `stop_capture`, `install_certificate`, `get_certificate` |
 | Traffic | `list_traffic`, `get_request`, `wait_for_request`, `clear_traffic`, `get_curl`, `export_har` |
 | Requests | `replay_request`, `send_request` |
 | Mocks | `list_mocks`, `create_mock`, `create_mock_from_traffic`, `update_mock`, `toggle_mock`, `delete_mock` |
