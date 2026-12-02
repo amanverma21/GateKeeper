@@ -1,4 +1,6 @@
-import { clipboard, dialog, ipcMain } from 'electron';
+import { app, clipboard, dialog, ipcMain, shell } from 'electron';
+import { REPO } from '../shared/constants';
+import { checkForUpdate, downloadUpdate, openUpdate, revealUpdate } from './update/updater';
 import fs from 'node:fs';
 import { bootEmulator, createEmulator, listEmulators, stopEmulator } from './platform/emulators';
 import { downloadPlatformTools } from './platform/android/adb-download';
@@ -16,6 +18,20 @@ export const registerIpc = (): void => {
   const win = () => mainWindow() ?? undefined;
   const save = (options: Electron.SaveDialogOptions) => (win() ? dialog.showSaveDialog(win()!, options) : dialog.showSaveDialog(options));
   const open = (options: Electron.OpenDialogOptions) => (win() ? dialog.showOpenDialog(win()!, options) : dialog.showOpenDialog(options));
+
+  // version and updates
+  ipcMain.handle('appVersion', () => app.getVersion());
+  ipcMain.handle('openLink', async (_e, url: string) => {
+    // Only this project's own pages may be opened from the interface.
+    if (typeof url !== 'string' || !url.startsWith(`https://github.com/${REPO}/`)) return false;
+    await shell.openExternal(url);
+    return true;
+  });
+  ipcMain.handle('checkUpdate', checkForUpdate);
+  ipcMain.handle('downloadUpdate', downloadUpdate);
+  ipcMain.handle('openUpdate', openUpdate);
+  ipcMain.handle('revealUpdate', revealUpdate);
+  ipcMain.handle('setCheckUpdates', (_e, enabled: boolean) => updateSettings({ checkUpdates: enabled === true }));
 
   // devices and capture
   ipcMain.handle('snapshot', () => snapshot(mcpInfo()));

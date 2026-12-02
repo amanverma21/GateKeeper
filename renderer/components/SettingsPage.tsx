@@ -3,6 +3,7 @@ import type { useGateKeeper } from '../hooks/useGateKeeper';
 import type { Density, Prefs } from '../lib/prefs';
 import { Icon } from './Icon';
 import { ACCENTS, THEMES } from '../lib/themes';
+import { formatSize } from '../lib/utils';
 
 type T = ReturnType<typeof useGateKeeper>;
 
@@ -110,6 +111,41 @@ export const SettingsPage = ({ t, prefs, update, resetPrefs, serial, showShortcu
               </div>
             </>
           )}
+        </section>
+
+        <section className="panel">
+          <h3>About and updates</h3>
+          <p className="hint">
+            GateKeeper v{t.version || '…'}
+            {t.update?.available ? ` · version ${t.update.latest} is available` : t.update?.error ? ` · could not check (${t.update.error})` : t.update ? ' · up to date' : ''}
+          </p>
+          {t.update?.available && t.update.notes && <pre className="notes">{t.update.notes}</pre>}
+          <div className="row-actions">
+            <button className="btn sm" disabled={t.checking || t.updateDl?.state === 'downloading'} onClick={() => void t.checkUpdate()}>
+              <Icon name="refresh" size={14} /> {t.checking ? 'Checking…' : 'Check for updates'}
+            </button>
+            {t.update?.available && t.update.fileName && t.updateDl?.state !== 'done' && (
+              <button className="btn sm primary" disabled={t.updateDl?.state === 'downloading'} onClick={() => void t.downloadUpdate()}>
+                <Icon name="download" size={14} />{' '}
+                {t.updateDl?.state === 'downloading' ? `Downloading… ${t.updateDl.percent ?? 0}%` : `Download ${t.update.latest}${t.update.size ? ` (${formatSize(t.update.size)})` : ''}`}
+              </button>
+            )}
+            {t.updateDl?.state === 'done' && (
+              <>
+                <button className="btn sm primary" onClick={() => void window.gatekeeper.openUpdate()}>Open installer</button>
+                <button className="btn sm" onClick={() => void window.gatekeeper.revealUpdate()}>Show in folder</button>
+              </>
+            )}
+            {t.update?.available && t.update.releaseUrl && (
+              <button className="btn sm" onClick={() => void window.gatekeeper.openLink(t.update!.releaseUrl!)}>Release page</button>
+            )}
+          </div>
+          {t.updateDl?.state === 'error' && <p className="hint bad">{t.updateDl.error}</p>}
+          {t.updateDl?.state === 'done' && <p className="hint">Downloaded to your Downloads folder and checked against the published checksum. Quit GateKeeper, then run the installer.</p>}
+          {t.update?.available && !t.update.fileName && <p className="hint">No installer for this system in that release. Use the release page.</p>}
+          <label className="check">
+            <input type="checkbox" checked={t.settings?.checkUpdates !== false} onChange={(e) => t.setCheckUpdates(e.target.checked)} /> Look for updates when GateKeeper starts (contacts github.com)
+          </label>
         </section>
 
         <section className="panel">

@@ -9,6 +9,14 @@ const on = <T,>(channel: string, cb: (v: T) => void) => {
 
 const api: GateKeeperApi = {
   platform: process.platform,
+  appVersion: () => ipcRenderer.invoke('appVersion'),
+  checkUpdate: () => ipcRenderer.invoke('checkUpdate'),
+  downloadUpdate: () => ipcRenderer.invoke('downloadUpdate'),
+  openLink: (u) => ipcRenderer.invoke('openLink', u),
+  openUpdate: () => ipcRenderer.invoke('openUpdate'),
+  revealUpdate: () => ipcRenderer.invoke('revealUpdate'),
+  setCheckUpdates: (e) => ipcRenderer.invoke('setCheckUpdates', e),
+  onUpdateDownload: (cb) => on('updateDownload', cb),
   snapshot: () => ipcRenderer.invoke('snapshot'),
   refreshDevices: () => ipcRenderer.invoke('devices'),
   connect: (serial) => ipcRenderer.invoke('connect', serial),

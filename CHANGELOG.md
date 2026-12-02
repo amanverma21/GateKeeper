@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.8
+- The version shows in the sidebar and in Settings → About and updates.
+- Update check: GateKeeper looks for a newer release on GitHub at start (can be turned off), shows an "Update to x" button, and downloads the installer for your computer to Downloads after checking its SHA-256. You then open it yourself.
+
 ## 0.1.7
 - Certificate card has a "Check on device" button that looks in Android Settings and updates the status. Starting a capture checks first and skips the install when the certificate is already there.
 

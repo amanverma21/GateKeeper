@@ -167,6 +167,10 @@ scripts/    build, dev and install scripts
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to work on it.
 
+## Updates
+
+GateKeeper checks GitHub for a newer release when it starts and shows **Update to x** in the sidebar. Settings → **About and updates** downloads the installer to your Downloads folder, verifies its SHA-256, and leaves you to open it (the app is unsigned, so it cannot replace itself). Turn the check off in the same place; it only contacts github.com.
+
 ## Security
 
 - The proxy and MCP server listen on `127.0.0.1` only. MCP needs a token and checks the `Host` and `Origin` headers.

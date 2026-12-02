@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DeviceInfo, McpInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, Settings, StepProgress, TrafficEntry } from '../../shared/types';
+import type { DeviceInfo, McpInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, Settings, StepProgress, TrafficEntry, UpdateDownload, UpdateInfo } from '../../shared/types';
 
 
 export const useGateKeeper = () => {
@@ -16,6 +16,10 @@ export const useGateKeeper = () => {
   const [steps, setSteps] = useState<StepProgress[]>([]);
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; text: string; kind: 'ok' | 'error' }[]>([]);
+  const [version, setVersion] = useState('');
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [updateDl, setUpdateDl] = useState<UpdateDownload | null>(null);
+  const [checking, setChecking] = useState(false);
   const [paused, setPausedState] = useState(false);
   const pausedRef = useRef(false);
   const buffer = useRef(new Map<string, TrafficEntry>());
@@ -59,6 +63,8 @@ export const useGateKeeper = () => {
       }, 100);
     });
     const offStatus = api.onStatus(setStatus);
+    const offUpdate = api.onUpdateDownload(setUpdateDl);
+    void api.appVersion().then(setVersion);
     const offMocks = api.onMocks(setMocks);
     const offMcp = api.onMcp(setMcp);
     const offCleared = api.onCleared(() => {
@@ -87,9 +93,23 @@ export const useGateKeeper = () => {
       offMcp();
       offCleared();
       offProgress();
+      offUpdate();
       window.clearInterval(poll);
     };
   }, [applySnapshot]);
+
+  // Look for a newer version once at start (can be turned off in Settings).
+  const checkedUpdate = useRef(false);
+  useEffect(() => {
+    if (!ready || checkedUpdate.current) return;
+    checkedUpdate.current = true;
+    if (settings?.checkUpdates !== false) void checkUpdate(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+  const setCheckUpdates = (enabled: boolean) => {
+    setSettings((s) => (s ? { ...s, checkUpdates: enabled } : s));
+    void window.gatekeeper.setCheckUpdates(enabled);
+  };
 
   const connect = async (serial: string) => {
     setBusy(true);
@@ -102,6 +122,17 @@ export const useGateKeeper = () => {
     setSteps([]);
     await window.gatekeeper.disconnect();
     setBusy(false);
+  };
+  const checkUpdate = async (quiet = false) => {
+    setChecking(true);
+    const info = await window.gatekeeper.checkUpdate();
+    setUpdate(info);
+    setChecking(false);
+    if (!quiet) toast(info.error ? `Could not check for updates: ${info.error}` : info.available ? `Version ${info.latest} is available` : 'You have the latest version', info.error ? 'error' : 'ok');
+  };
+  const downloadUpdate = async () => {
+    setUpdateDl({ state: 'downloading', percent: 0 });
+    setUpdateDl(await window.gatekeeper.downloadUpdate());
   };
   const checkCA = async (serial: string) => {
     setBusy(true);
@@ -157,7 +188,7 @@ export const useGateKeeper = () => {
   return {
     ready, mcp, iosIssue, canCapture, setMcpEnabled, adbFound, adbPath, devices, status, settings, mocks, traffic, steps, busy,
     toasts, toast, setConditions, replay, paused, setPaused, importTraffic, downloadAdb,
-    connect, disconnect, installCA, checkCA, clear, saveMock, deleteMock, importMocks, changeAdbPath,
+    connect, disconnect, installCA, checkCA, version, update, updateDl, checking, checkUpdate, downloadUpdate, setCheckUpdates, clear, saveMock, deleteMock, importMocks, changeAdbPath,
     clearSteps: () => setSteps([]),
   };
 };

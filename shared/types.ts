@@ -80,9 +80,28 @@ export interface Settings {
   caInstalledOn: string[]; // device serials where the CA was installed from GateKeeper
   mcpEnabled: boolean;
   mcpPort: number;
+  checkUpdates: boolean; // look for a newer version on GitHub at start
   mcpToken?: string; // never sent to the window; see McpInfo.token
   // Mac proxy values saved while an iOS simulator is being captured, so they can be restored even after a crash.
   iosProxyBackup?: Record<string, { web: SavedProxy; secure: SavedProxy }>;
+}
+
+export interface UpdateInfo {
+  current: string;
+  latest?: string;
+  available: boolean;
+  releaseUrl?: string;
+  notes?: string;
+  fileName?: string; // installer for this computer, when the release has one
+  size?: number;
+  error?: string;
+}
+
+export interface UpdateDownload {
+  state: 'downloading' | 'done' | 'error';
+  percent?: number;
+  path?: string;
+  error?: string;
 }
 
 export interface McpInfo {
@@ -166,6 +185,14 @@ export interface StepProgress {
 
 export interface GateKeeperApi {
   platform: string;
+  appVersion(): Promise<string>;
+  checkUpdate(): Promise<UpdateInfo>;
+  downloadUpdate(): Promise<UpdateDownload>;
+  openUpdate(): Promise<boolean>;
+  openLink(url: string): Promise<boolean>;
+  revealUpdate(): Promise<boolean>;
+  setCheckUpdates(enabled: boolean): Promise<void>;
+  onUpdateDownload(cb: (d: UpdateDownload) => void): () => void;
   snapshot(): Promise<Snapshot>;
   refreshDevices(): Promise<DeviceInfo[]>;
   connect(serial: string): Promise<{ ok: boolean; error?: string }>;

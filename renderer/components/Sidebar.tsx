@@ -122,6 +122,13 @@ export const Sidebar = ({ t, page, setPage, collapsed, toggleCollapsed, width, s
           <Icon name="sidebar" />
           {!collapsed && <span className="label">Collapse</span>}
         </button>
+        {t.update?.available && (
+          <button className="navitem update" onClick={() => setPage('settings')} title={`Version ${t.update.latest} is available`}>
+            <Icon name="download" />
+            {!collapsed && <span className="label">Update to {t.update.latest}</span>}
+          </button>
+        )}
+        {!collapsed && t.version && <div className="version">GateKeeper v{t.version}</div>}
       </div>
     </aside>
   );

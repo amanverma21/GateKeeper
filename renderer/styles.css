@@ -394,3 +394,9 @@ button.th:hover { color: var(--text); }
 .sidebar-grip:hover, body.resizing .sidebar-grip { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .sidebar .sidebar-top.drag { -webkit-app-region: drag; }
 select.field:disabled { opacity: 0.85; cursor: default; }
+
+/* Version and updates */
+.version { padding: 6px 10px 2px; font-size: 11px; color: var(--text-3); }
+.navitem.update { color: var(--accent); font-weight: 600; }
+.notes { max-height: 140px; overflow: auto; white-space: pre-wrap; font: 12px/1.5 var(--mono); color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin: 8px 0; user-select: text; }
+.hint.bad { color: var(--bad); }
