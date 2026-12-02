@@ -3,6 +3,9 @@ import type { useGateKeeper } from '../hooks/useGateKeeper';
 import { Icon } from './Icon';
 import { mod } from '../lib/utils';
 
+const SIDEBAR_MIN = 200;
+const SIDEBAR_MAX = 420;
+
 export type Page = 'traffic' | 'mocks' | 'network' | 'settings';
 type T = ReturnType<typeof useGateKeeper>;
 
@@ -12,6 +15,8 @@ interface Props {
   setPage: (p: Page) => void;
   collapsed: boolean;
   toggleCollapsed: () => void;
+  width: number;
+  setWidth: (w: number) => void;
   serial: string;
   setSerial: (s: string) => void;
   online: DeviceInfo[];
@@ -19,7 +24,7 @@ interface Props {
   openPalette: () => void;
 }
 
-export const Sidebar = ({ t, page, setPage, collapsed, toggleCollapsed, serial, setSerial, online, connected, openPalette }: Props) => {
+export const Sidebar = ({ t, page, setPage, collapsed, toggleCollapsed, width, setWidth, serial, setSerial, online, connected, openPalette }: Props) => {
   const st = t.status;
   const conditionsActive = st && st.conditions.preset !== 'online';
   const trustWarn = connected && st?.httpsTrusted === false;
@@ -30,8 +35,28 @@ export const Sidebar = ({ t, page, setPage, collapsed, toggleCollapsed, serial, 
     { id: 'settings', label: 'Settings', icon: 'sliders' },
   ];
 
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startW = width;
+    document.body.classList.add('resizing');
+    const move = (ev: PointerEvent) => setWidth(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, startW + ev.clientX - startX)));
+    const up = () => {
+      document.body.classList.remove('resizing');
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  const fullName = (d: DeviceInfo) => `${d.model} · ${d.platform === 'ios' ? `iOS Simulator${d.detail ? ` ${d.detail.replace(/^iOS /, '')}` : ''}` : d.serial}`;
+  const current = online.find((d) => d.serial === serial);
+
   return (
     <aside className={collapsed ? 'sidebar collapsed' : 'sidebar'}>
+      {!collapsed && <div className="sidebar-grip" onPointerDown={startResize} onDoubleClick={() => setWidth(260)} role="separator" aria-orientation="vertical" title="Drag to resize, double-click to reset" />}
       <div className="sidebar-top drag">
         <div className="brand nodrag">
           <img src="./icon.png" alt="" width={22} height={22} />
@@ -42,11 +67,11 @@ export const Sidebar = ({ t, page, setPage, collapsed, toggleCollapsed, serial, 
       <section className="device">
         {!collapsed && <label className="eyebrow">Device</label>}
         {!collapsed && (
-          <select className="field" value={serial} disabled={connected || online.length === 0} onChange={(e) => setSerial(e.target.value)} aria-label="Device">
+          <select className="field" value={serial} disabled={connected || online.length === 0} onChange={(e) => setSerial(e.target.value)} aria-label="Device" title={current ? fullName(current) : undefined}>
             {online.length === 0 && <option value="">No device found</option>}
             {online.map((d) => (
               <option key={d.serial} value={d.serial}>
-                {d.model} · {d.platform === 'ios' ? `iOS Simulator${d.detail ? ` ${d.detail.replace(/^iOS /, '')}` : ''}` : d.serial}
+                {fullName(d)}
               </option>
             ))}
           </select>

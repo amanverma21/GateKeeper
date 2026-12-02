@@ -16,7 +16,7 @@ const Step = ({ ok, title, hint, action }: { ok: boolean; title: string; hint: s
 );
 
 export const EmptyHero = ({ t, serial }: { t: T; serial: string }) => {
-  const trusted = !!serial && !!t.settings?.caInstalledOn.includes(serial);
+  const trusted = !!serial && (!!t.status?.trustedSerials?.includes(serial) || (t.status?.connectedSerial === serial && t.status?.httpsTrusted === true));
   return (
     <div className="hero">
       <img src="./icon.png" alt="" width={64} height={64} />

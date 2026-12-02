@@ -28,6 +28,7 @@ export type StatusFilter = 'all' | '2xx' | '3xx' | '4xx' | '5xx' | 'failed';
 export interface Prefs {
   density: Density;
   sidebarCollapsed: boolean;
+  sidebarWidth: number; // px, when expanded
   splitPct: number; // width of the list pane
   hideLocal: boolean;
   statusFilter: StatusFilter;
@@ -40,7 +41,7 @@ export interface Prefs {
 
 export const DEFAULT_COLUMNS: Record<ColId, boolean> = { status: true, method: true, name: true, host: false, type: false, size: false, time: false, started: true, timeline: false };
 
-const DEFAULTS: Prefs = { density: 'compact', sidebarCollapsed: false, splitPct: 52, hideLocal: true, statusFilter: 'all', columns: DEFAULT_COLUMNS, theme: 'paper', accent: 'green', colsVersion: 2, themeVersion: 2 };
+const DEFAULTS: Prefs = { density: 'compact', sidebarCollapsed: false, sidebarWidth: 260, splitPct: 52, hideLocal: true, statusFilter: 'all', columns: DEFAULT_COLUMNS, theme: 'paper', accent: 'green', colsVersion: 2, themeVersion: 2 };
 const KEY = 'gatekeeper.prefs.v1';
 
 const load = (): Prefs => {

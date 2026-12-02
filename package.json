@@ -1,7 +1,7 @@
 {
   "name": "gatekeeper",
   "productName": "GateKeeper",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "See, search and mock the API calls of an Android emulator, Android phone or iOS Simulator.",
   "main": "dist/main/main.js",
   "private": true,

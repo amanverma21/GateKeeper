@@ -110,13 +110,15 @@ export const App = () => {
 
   const cond = t.status?.conditions;
   return (
-    <div className={`app ${isMac ? 'mac' : ''}`} data-density={prefs.density}>
+    <div className={`app ${isMac ? 'mac' : ''}`} data-density={prefs.density} style={{ '--sidebar-w': `${prefs.sidebarWidth}px` } as React.CSSProperties}>
       <Sidebar
         t={t}
         page={page}
         setPage={setPage}
         collapsed={prefs.sidebarCollapsed}
         toggleCollapsed={() => update({ sidebarCollapsed: !prefs.sidebarCollapsed })}
+        width={prefs.sidebarWidth}
+        setWidth={(w) => update({ sidebarWidth: w })}
         serial={serial}
         setSerial={setSelectedSerial}
         online={online}

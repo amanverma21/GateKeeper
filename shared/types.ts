@@ -100,6 +100,7 @@ export interface ProxyStatus {
   connectedSerial?: string;
   proxyAddress?: string;
   httpsTrusted: boolean | null; // null = unknown yet
+  trustedSerials: string[]; // devices known to trust the certificate
   tlsErrors: number;
   conditions: NetworkConditions;
 }

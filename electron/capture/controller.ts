@@ -44,6 +44,7 @@ export const status = (): ProxyStatus => ({
   connectedSerial,
   proxyAddress,
   httpsTrusted,
+  trustedSerials: getSettings().caInstalledOn,
   tlsErrors,
   conditions,
 });
@@ -158,7 +159,10 @@ export const installCert = async (serial: string, device?: DeviceInfo): Promise<
     // Only emulators may get a screen-lock PIN set for them. A real phone is never touched that way.
     r = await installCAOnDevice(adb, serial, progress, dev.isEmulator === true);
   }
-  if (r.ok) updateSettings({ caInstalledOn: [...new Set([...getSettings().caInstalledOn, serial])] });
+  if (r.ok) {
+    updateSettings({ caInstalledOn: [...new Set([...getSettings().caInstalledOn, serial])] });
+    pushStatus();
+  }
   return r;
 };
 

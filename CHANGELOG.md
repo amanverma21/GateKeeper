@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6
+- The sidebar can be resized by dragging its edge (double-click resets). The device name shows in full on hover.
+- The Certificate card and start screen now update as soon as the certificate is installed or HTTPS traffic is decrypted, instead of staying on "has not been set up yet".
+
 ## 0.1.5
 - No limit on the number of captured calls (each body is still capped in size). Press Clear to free memory.
 - Certificate install checks for a screen lock first. A phone without one gets a clear message (Android requires a lock to install certificates); an emulator gets a PIN set for it.

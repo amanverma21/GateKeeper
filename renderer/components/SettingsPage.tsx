@@ -19,7 +19,7 @@ export const SettingsPage = ({ t, prefs, update, resetPrefs, serial, showShortcu
   const [adb, setAdb] = useState(t.adbPath);
   const mcpCommand = `claude mcp add --transport http gatekeeper ${t.mcp?.url ?? ''} --header "Authorization: Bearer ${t.mcp?.token ?? ''}"`;
   const mcpJson = JSON.stringify({ mcpServers: { gatekeeper: { type: 'http', url: t.mcp?.url ?? '', headers: { Authorization: `Bearer ${t.mcp?.token ?? ''}` } } } });
-  const trusted = !!serial && !!t.settings?.caInstalledOn.includes(serial);
+  const trusted = !!serial && (!!t.status?.trustedSerials?.includes(serial) || (t.status?.connectedSerial === serial && t.status?.httpsTrusted === true));
   return (
     <div className="page">
       <div className="scroll pad narrow">
