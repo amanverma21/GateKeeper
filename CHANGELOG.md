@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.4
+- macOS: the logo and name sit on their own row below the window buttons instead of crowding them.
+
 ## 0.1.3
 - Certificate install now says clearly when Android Settings cannot be read (another UI-automation or accessibility tool holds the device) instead of the misleading "could not find Encryption & credentials".
 
