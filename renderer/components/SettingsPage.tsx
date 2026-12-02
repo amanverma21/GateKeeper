@@ -1,0 +1,136 @@
+import { useState } from 'react';
+import type { useGateKeeper } from '../useGateKeeper';
+import type { Density, Prefs } from '../prefs';
+import { Icon } from './Icon';
+import { ACCENTS, THEMES } from '../themes';
+
+type T = ReturnType<typeof useGateKeeper>;
+
+interface Props {
+  t: T;
+  prefs: Prefs;
+  update: (p: Partial<Prefs>) => void;
+  resetPrefs: () => void;
+  serial: string;
+  showShortcuts: () => void;
+}
+
+export const SettingsPage = ({ t, prefs, update, resetPrefs, serial, showShortcuts }: Props) => {
+  const [adb, setAdb] = useState(t.adbPath);
+  const mcpCommand = `claude mcp add --transport http gatekeeper ${t.mcp?.url ?? ''}`;
+  const mcpJson = JSON.stringify({ mcpServers: { gatekeeper: { type: 'http', url: t.mcp?.url ?? '' } } });
+  const trusted = !!serial && !!t.settings?.caInstalledOn.includes(serial);
+  return (
+    <div className="page">
+      <div className="scroll pad narrow">
+        <h2 className="pagetitle">Settings</h2>
+
+        <section className="panel">
+          <h3>Appearance</h3>
+          <label className="lbl">Theme</label>
+          <div className="themes" role="radiogroup" aria-label="Theme">
+            {THEMES.map((th) => (
+              <button key={th.id} role="radio" aria-checked={prefs.theme === th.id} className={prefs.theme === th.id ? 'theme on' : 'theme'} onClick={() => update({ theme: th.id })}>
+                <div className="sw" style={{ background: th.swatch[1] }}>
+                  <i style={{ background: th.swatch[0] }} />
+                  <b>
+                    <em style={{ background: th.swatch[2], width: '70%' }} />
+                    <em style={{ background: th.swatch[2], opacity: 0.5, width: '45%' }} />
+                  </b>
+                </div>
+                <span>{th.label}</span>
+              </button>
+            ))}
+          </div>
+          <label className="lbl">Accent color</label>
+          <div className="accents" role="radiogroup" aria-label="Accent color">
+            {ACCENTS.map((a) => (
+              <button key={a.id} role="radio" aria-checked={prefs.accent === a.id} aria-label={a.label} title={a.label} className={prefs.accent === a.id ? 'accent-dot on' : 'accent-dot'} style={{ background: a.dark }} onClick={() => update({ accent: a.id })} />
+            ))}
+          </div>
+          <label className="lbl">Row density</label>
+          <div className="seg">
+            {(['compact', 'standard', 'comfortable'] as Density[]).map((d) => (
+              <button key={d} className={prefs.density === d ? 'on' : ''} onClick={() => update({ density: d })}>
+                {d}
+              </button>
+            ))}
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={prefs.hideLocal} onChange={(e) => update({ hideLocal: e.target.checked })} />
+            Hide local traffic (Metro, localhost, 10.0.2.2) by default
+          </label>
+          <div className="row-actions">
+            <button className="btn sm" onClick={resetPrefs}>Reset layout</button>
+            <button className="btn sm" onClick={showShortcuts}>Keyboard shortcuts</button>
+          </div>
+        </section>
+
+        <section className="panel">
+          <h3>Android tools</h3>
+          <label className="lbl">adb path</label>
+          <div className="row-inputs">
+            <input className="field mono grow" value={adb} onChange={(e) => setAdb(e.target.value)} placeholder="Auto-detected" spellCheck={false} />
+            <button className="btn" onClick={() => void t.changeAdbPath(adb.trim())}>Save</button>
+          </div>
+          <p className="hint">{t.adbFound ? `Using ${t.adbPath}` : 'adb was not found. Download it below, install Android Studio, or set the path above.'}</p>
+          {!t.adbFound && (
+            <div className="row-actions">
+              <button className="btn sm" disabled={t.busy} onClick={() => void t.downloadAdb()}>
+                <Icon name="download" size={14} /> Download Android tools
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="panel">
+          <h3>AI assistant (MCP)</h3>
+          <p className="hint">Let Claude or another MCP client drive GateKeeper: read traffic, create mocks, connect devices, tap through the app. It only listens on this computer.</p>
+          <div className="row-actions">
+            <button className={t.mcp?.enabled ? 'btn sm primary' : 'btn sm'} onClick={() => void t.setMcpEnabled(!t.mcp?.enabled)}>
+              {t.mcp?.enabled ? 'On' : 'Off'}
+            </button>
+            <span className="hint">{t.mcp?.running ? `Running at ${t.mcp.url}` : t.mcp?.error ? `Could not start: ${t.mcp.error}` : 'Not running'}</span>
+          </div>
+          {t.mcp?.running && (
+            <>
+              <label className="lbl">Add to Claude Code</label>
+              <div className="row-inputs">
+                <input className="field mono grow" readOnly value={mcpCommand} onFocus={(e) => e.currentTarget.select()} />
+                <button className="btn" onClick={() => { void window.gatekeeper.copy(mcpCommand); t.toast('Command copied'); }}>
+                  <Icon name="copy" size={14} /> Copy
+                </button>
+              </div>
+              <label className="lbl">Other clients (JSON config)</label>
+              <div className="row-inputs">
+                <input className="field mono grow" readOnly value={mcpJson} onFocus={(e) => e.currentTarget.select()} />
+                <button className="btn" onClick={() => { void window.gatekeeper.copy(mcpJson); t.toast('Config copied'); }}>
+                  <Icon name="copy" size={14} /> Copy
+                </button>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section className="panel">
+          <h3>Certificate</h3>
+          <p className="hint">
+            {serial ? (trusted ? `${serial} trusts GateKeeper.` : `${serial} has not been set up yet.`) : 'Connect a device to manage its certificate.'}
+          </p>
+          <div className="row-actions">
+            <button className="btn sm" disabled={!serial || t.busy} onClick={() => t.installCA(serial)}>
+              <Icon name="shield" size={14} /> {trusted ? 'Reinstall on device' : 'Install on device'}
+            </button>
+            <button className="btn sm" onClick={async () => {
+              const r = await window.gatekeeper.exportCA();
+              if (r.ok) t.toast('Certificate saved');
+            }}>
+              <Icon name="download" size={14} /> Save .crt
+            </button>
+          </div>
+          <p className="hint">Android only trusts user certificates in debuggable builds. Release builds and apps that pin certificates will refuse the connection.</p>
+        </section>
+      </div>
+    </div>
+  );
+};

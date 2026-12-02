@@ -1,0 +1,274 @@
+import * as mockttp from 'mockttp';
+import { randomUUID } from 'node:crypto';
+import type { MockRule, NetworkConditions, TrafficEntry } from '../shared/types';
+import type { CaPair } from './ca';
+
+const MAX_BODY = 512 * 1024;
+// Only local dev servers may use self-signed certificates. Ignoring errors for every host breaks Electron's TLS stack.
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '10.0.2.2'];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const flatHeaders = (h: Record<string, string | string[] | undefined>): Record<string, string> => {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(h)) {
+    if (v === undefined) continue;
+    out[k] = Array.isArray(v) ? v.join(', ') : v;
+  }
+  return out;
+};
+
+const isTextual = (headers: Record<string, string>): boolean => {
+  const ct = (headers['content-type'] ?? '').toLowerCase();
+  if (!ct) return true;
+  return /(json|text|xml|html|javascript|x-www-form-urlencoded|graphql)/.test(ct);
+};
+
+interface BodyLike {
+  getDecodedBuffer(): Promise<Buffer | undefined>;
+}
+
+const readBody = async (body: BodyLike, headers: Record<string, string>): Promise<{ text?: string; binary: boolean; size: number; image?: string }> => {
+  try {
+    const buf = await body.getDecodedBuffer();
+    if (!buf || buf.length === 0) return { binary: false, size: 0 };
+    if (!isTextual(headers)) {
+      const ct = (headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+      const image = ct.startsWith('image/') && buf.length < 1.5 * 1024 * 1024 ? `data:${ct};base64,${buf.toString('base64')}` : undefined;
+      return { binary: true, size: buf.length, image };
+    }
+    const text = buf.subarray(0, MAX_BODY).toString('utf8');
+    return { text: buf.length > MAX_BODY ? `${text}\n… (truncated)` : text, binary: false, size: buf.length };
+  } catch {
+    return { binary: false, size: 0 };
+  }
+};
+
+const matches = (rule: MockRule, method: string, url: string): boolean => {
+  if (!rule.enabled) return false;
+  if (rule.method !== 'ANY' && rule.method.toUpperCase() !== method.toUpperCase()) return false;
+  try {
+    switch (rule.matchType) {
+      case 'exact':
+        return url.split('?')[0] === rule.pattern.split('?')[0] && (!rule.pattern.includes('?') || url === rule.pattern);
+      case 'regex':
+        return new RegExp(rule.pattern).test(url);
+      default:
+        return url.includes(rule.pattern);
+    }
+  } catch {
+    return false;
+  }
+};
+
+export interface ProxyEvents {
+  onTraffic(entry: TrafficEntry): void;
+  onHttpsDecrypted(): void;
+  onTlsError(host?: string): void;
+}
+
+export class ProxyService {
+  private server: mockttp.Mockttp | null = null;
+  private mocks: MockRule[] = [];
+  private entries = new Map<string, TrafficEntry>();
+  private mockHits = new Map<string, string>();
+  private notes = new Map<string, string>();
+  private respRules = new Map<string, MockRule>();
+  private conditions: NetworkConditions = { preset: 'online', latencyMs: 0, failRate: 0 };
+  port = 0;
+
+  constructor(private ca: CaPair, private events: ProxyEvents) {}
+
+  get running(): boolean {
+    return this.server !== null;
+  }
+
+  setMocks(mocks: MockRule[]): void {
+    this.mocks = mocks;
+  }
+
+  setConditions(c: NetworkConditions): void {
+    this.conditions = c;
+  }
+
+  private emit(e: TrafficEntry): void {
+    this.events.onTraffic({ ...e });
+  }
+
+  async start(port: number): Promise<void> {
+    if (this.server) return;
+    const server = mockttp.getLocal({ https: { key: this.ca.key, cert: this.ca.cert } });
+
+    await server.on('request-initiated', (req) => {
+      const url = req.url;
+      let host = '';
+      let path = url;
+      try {
+        const u = new URL(url);
+        host = u.host;
+        path = u.pathname + u.search;
+      } catch {
+        // relative or odd URL
+      }
+      const entry: TrafficEntry = {
+        id: req.id,
+        method: req.method,
+        url,
+        scheme: req.protocol,
+        host,
+        path,
+        startedAt: Date.now(),
+        reqHeaders: flatHeaders(req.headers),
+      };
+      if (req.protocol === 'https') this.events.onHttpsDecrypted();
+      const hit = this.mockHits.get(req.id);
+      if (hit) entry.mockId = hit;
+      entry.ruleNote = this.notes.get(req.id);
+      this.entries.set(req.id, entry);
+      this.emit(entry);
+    });
+
+    await server.on('request', async (req) => {
+      const e = this.entries.get(req.id);
+      if (!e) return;
+      const b = await readBody(req.body, e.reqHeaders);
+      e.reqBody = b.text;
+      e.reqBodyBinary = b.binary;
+      this.emit(e);
+    });
+
+    await server.on('response', async (res) => {
+      const e = this.entries.get(res.id);
+      if (!e) return;
+      const headers = flatHeaders(res.headers);
+      const b = await readBody(res.body, headers);
+      const hit = this.mockHits.get(res.id);
+      if (hit) e.mockId = hit;
+      e.ruleNote = this.notes.get(res.id) ?? e.ruleNote;
+      e.status = res.statusCode;
+      e.resHeaders = headers;
+      e.resBody = b.text;
+      e.resBodyBinary = b.binary;
+      e.resImage = b.image;
+      e.resSize = b.size;
+      e.durationMs = Date.now() - e.startedAt;
+      this.emit(e);
+    });
+
+    await server.on('abort', (req) => {
+      const e = this.entries.get(req.id);
+      if (!e) return;
+      e.error = e.error ?? 'Connection aborted';
+      e.durationMs = Date.now() - e.startedAt;
+      this.emit(e);
+    });
+
+    await server.on('tls-client-error', (err) => {
+      this.events.onTlsError(err.tlsMetadata?.sniHostname ?? err.destination?.hostname);
+    });
+
+    const mockFor = (method: string, url: string): MockRule | undefined => this.mocks.find((m) => matches(m, method, url));
+
+    // From the emulator, 10.0.2.2 is this computer (Metro, local backends). The proxy runs here, so map it to localhost.
+    const toLocalhost = {
+      matchReplaceHost: { replacements: [[/^10\.0\.2\.2/, 'localhost']] as [RegExp, string][], updateHostHeader: true },
+    };
+
+    await server.forAnyRequest().thenPassThrough({
+      // Dev servers often use self-signed certificates; do not fail those calls.
+      ignoreHostHttpsErrors: LOCAL_HOSTS,
+      beforeRequest: async (req) => {
+        const c = this.conditions;
+        const drop = c.preset === 'offline' || (c.failRate > 0 && Math.random() * 100 < c.failRate);
+        if (c.latencyMs > 0 && c.preset !== 'offline') {
+          const e0 = this.entries.get(req.id);
+          if (e0) e0.throttledMs = c.latencyMs;
+          await sleep(c.latencyMs);
+        }
+        if (drop) return { response: 'close' as const };
+        const rule = mockFor(req.method, req.url);
+        if (!rule) {
+          // Callbacks and transformRequest cannot be combined, so rewrite the host here.
+          return /^https?:\/\/10\.0\.2\.2([:/]|$)/.test(req.url) ? { url: req.url.replace('10.0.2.2', 'localhost') } : undefined;
+        }
+        // The request event can arrive after this callback, so remember the hit by id.
+        this.mockHits.set(req.id, rule.id);
+        const e = this.entries.get(req.id);
+        if (e) {
+          e.mockId = rule.id;
+          this.emit(e);
+        }
+        if (rule.delayMs > 0) await sleep(rule.delayMs);
+        switch (rule.action) {
+          case 'close':
+            return { response: 'close' as const };
+          case 'redirect': {
+            try {
+              const u = new URL(req.url);
+              const t = new URL(rule.redirectTo ?? '');
+              u.protocol = t.protocol;
+              u.host = t.host;
+              const base = t.pathname.replace(/\/$/, '');
+              if (base) u.pathname = base + u.pathname;
+              this.notes.set(req.id, `Redirected to ${u.origin}`);
+              return { url: u.toString(), headers: { ...req.headers, host: u.host } };
+            } catch {
+              return undefined;
+            }
+          }
+          case 'headers': {
+            const headers: Record<string, string | string[]> = {};
+            for (const [k, v] of Object.entries(req.headers)) if (v !== undefined) headers[k] = v;
+            for (const [k, v] of Object.entries(rule.reqHeaders ?? {})) {
+              const key = k.toLowerCase();
+              if (v === '') delete headers[key];
+              else headers[key] = v;
+            }
+            this.respRules.set(req.id, rule);
+            this.notes.set(req.id, 'Headers rewritten by a rule');
+            return { headers };
+          }
+          default:
+            return {
+              response: {
+                statusCode: rule.status,
+                headers: rule.headers,
+                body: rule.body,
+              },
+            };
+        }
+      },
+      beforeResponse: (res) => {
+        const rule = this.respRules.get(res.id);
+        this.respRules.delete(res.id);
+        if (!rule || Object.keys(rule.headers).length === 0) return undefined;
+        const headers: Record<string, string | string[]> = {};
+        for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) headers[k] = v;
+        for (const [k, v] of Object.entries(rule.headers)) {
+          const key = k.toLowerCase();
+          if (v === '') delete headers[key];
+          else headers[key] = v;
+        }
+        return { headers };
+      },
+    });
+    await server.forAnyWebSocket().thenPassThrough({ ignoreHostHttpsErrors: LOCAL_HOSTS, transformRequest: toLocalhost });
+
+    await server.start(port);
+    this.server = server;
+    this.port = server.port;
+  }
+
+  async stop(): Promise<void> {
+    const s = this.server;
+    this.server = null;
+    if (s) await s.stop().catch(() => undefined);
+    this.entries.clear();
+    this.mockHits.clear();
+    this.notes.clear();
+    this.respRules.clear();
+  }
+
+  static newRuleId(): string {
+    return randomUUID();
+  }
+}

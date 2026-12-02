@@ -1,0 +1,39 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { GateKeeperApi } from '../shared/types';
+
+const on = <T,>(channel: string, cb: (v: T) => void) => {
+  const handler = (_: unknown, v: T) => cb(v);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+};
+
+const api: GateKeeperApi = {
+  platform: process.platform,
+  snapshot: () => ipcRenderer.invoke('snapshot'),
+  refreshDevices: () => ipcRenderer.invoke('devices'),
+  connect: (serial) => ipcRenderer.invoke('connect', serial),
+  disconnect: () => ipcRenderer.invoke('disconnect'),
+  installCA: (serial) => ipcRenderer.invoke('installCA', serial),
+  setAdbPath: (p) => ipcRenderer.invoke('setAdbPath', p),
+  clearTraffic: () => ipcRenderer.invoke('clearTraffic'),
+  saveMock: (r) => ipcRenderer.invoke('saveMock', r),
+  deleteMock: (id) => ipcRenderer.invoke('deleteMock', id),
+  exportMocks: () => ipcRenderer.invoke('exportMocks'),
+  importMocks: () => ipcRenderer.invoke('importMocks'),
+  exportCA: () => ipcRenderer.invoke('exportCA'),
+  copy: (t) => ipcRenderer.invoke('copy', t),
+  downloadAdb: () => ipcRenderer.invoke('downloadAdb'),
+  openText: () => ipcRenderer.invoke('openText'),
+  setConditions: (c) => ipcRenderer.invoke('setConditions', c),
+  replay: (r) => ipcRenderer.invoke('replay', r),
+  saveText: (n, c) => ipcRenderer.invoke('saveText', n, c),
+  setMcpEnabled: (e) => ipcRenderer.invoke('setMcpEnabled', e),
+  onMocks: (cb) => on('mocks', cb),
+  onCleared: (cb) => on('cleared', cb),
+  onMcp: (cb) => on('mcp', cb),
+  onTraffic: (cb) => on('traffic', cb),
+  onStatus: (cb) => on('status', cb),
+  onProgress: (cb) => on('progress', cb),
+};
+
+contextBridge.exposeInMainWorld('gatekeeper', api);
