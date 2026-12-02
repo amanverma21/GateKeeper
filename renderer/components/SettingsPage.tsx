@@ -115,9 +115,15 @@ export const SettingsPage = ({ t, prefs, update, resetPrefs, serial, showShortcu
         <section className="panel">
           <h3>Certificate</h3>
           <p className="hint">
-            {serial ? (trusted ? `${serial} trusts GateKeeper.` : `${serial} has not been set up yet.`) : 'Connect a device to manage its certificate.'}
+            {serial ? (trusted ? `${serial} trusts GateKeeper.` : `${serial} is not known to trust GateKeeper yet. Press Check on device.`) : 'Connect a device to manage its certificate.'}
           </p>
           <div className="row-actions">
+            <button className="btn sm" disabled={!serial || t.busy} onClick={async () => {
+              const found = await t.checkCA(serial);
+              t.toast(found === null ? 'Could not read the device screen' : found ? 'Certificate found on the device' : 'Certificate is not on the device yet', found === null ? 'error' : 'ok');
+            }}>
+              <Icon name="check" size={14} /> Check on device
+            </button>
             <button className="btn sm" disabled={!serial || t.busy} onClick={() => t.installCA(serial)}>
               <Icon name="shield" size={14} /> {trusted ? 'Reinstall on device' : 'Install on device'}
             </button>

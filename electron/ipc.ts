@@ -6,7 +6,7 @@ import { caCertPath, loadOrCreateCA } from './security/ca';
 import { getMocks, updateSettings } from './storage/store';
 import { clearTraffic } from './capture/traffic';
 import { replay } from './capture/replay';
-import { connect, deleteMockRule, disconnect, getAdb, initAdb, installCert, listDevices, progress, replaceMocks, saveMockRule, setConditions, snapshot, toolsDir } from './capture/controller';
+import { connect, deleteMockRule, disconnect, getAdb, initAdb, checkCert, installCert, listDevices, progress, replaceMocks, saveMockRule, setConditions, snapshot, toolsDir } from './capture/controller';
 import { mcpInfo, startMcp, stopMcp } from './mcp/host';
 import { mainWindow } from './window';
 import type { MockRule, NetworkConditions, ReplayRequest } from '../shared/types';
@@ -22,6 +22,7 @@ export const registerIpc = (): void => {
   ipcMain.handle('devices', listDevices);
   ipcMain.handle('connect', (_e, serial: string) => connect(serial));
   ipcMain.handle('disconnect', disconnect);
+  ipcMain.handle('checkCA', (_e, serial: string) => checkCert(String(serial)));
   ipcMain.handle('installCA', (_e, serial: string) => installCert(serial));
   ipcMain.handle('setConditions', (_e, c: NetworkConditions) => setConditions(c));
   ipcMain.handle('clearTraffic', clearTraffic);

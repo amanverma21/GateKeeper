@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.7
+- Certificate card has a "Check on device" button that looks in Android Settings and updates the status. Starting a capture checks first and skips the install when the certificate is already there.
+
 ## 0.1.6
 - The sidebar can be resized by dragging its edge (double-click resets). The device name shows in full on hover.
 - The Certificate card and start screen now update as soon as the certificate is installed or HTTPS traffic is decrypted, instead of staying on "has not been set up yet".

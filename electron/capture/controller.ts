@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import path from 'node:path';
 import { Adb, findAdb } from '../platform/android/adb';
-import { installCAOnDevice } from '../platform/android/ca-install';
+import { installCAOnDevice, isCAInstalledOnDevice } from '../platform/android/ca-install';
 import { Simctl } from '../platform/ios/simctl';
 import { MacProxy } from '../platform/ios/mac-proxy';
 import { caCertPath, loadOrCreateCA } from '../security/ca';
@@ -166,6 +166,18 @@ export const installCert = async (serial: string, device?: DeviceInfo): Promise<
   return r;
 };
 
+/** Asks an Android device whether it already trusts the certificate, and remembers the answer. iOS is tracked from installs only. */
+export const checkCert = async (serial: string): Promise<boolean | null> => {
+  const dev = (await listDevices()).find((d) => d.serial === serial);
+  if (!dev || dev.platform === 'ios') return getSettings().caInstalledOn.includes(serial);
+  const found = await isCAInstalledOnDevice(adb, serial);
+  if (found === null) return null;
+  const list = getSettings().caInstalledOn.filter((s) => s !== serial);
+  updateSettings({ caInstalledOn: found ? [...list, serial] : list });
+  pushStatus();
+  return found;
+};
+
 // ---------- connect / disconnect ----------
 
 const startProxy = async (): Promise<void> => {
@@ -285,7 +297,7 @@ const connectInner = async (serial: string): Promise<{ ok: boolean; error?: stri
       reverseRule = { serial, port };
       proxyAddress = `127.0.0.1:${port}`;
     }
-    if (!getSettings().caInstalledOn.includes(serial)) await installCert(serial, device);
+    if (!getSettings().caInstalledOn.includes(serial) && (await checkCert(serial)) !== true) await installCert(serial, device);
 
     progress({ step: 'Pointing the device at GateKeeper', state: 'running' });
     await adb.setProxy(serial, proxyAddress);

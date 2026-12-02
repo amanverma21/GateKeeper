@@ -13,6 +13,7 @@ const api: GateKeeperApi = {
   refreshDevices: () => ipcRenderer.invoke('devices'),
   connect: (serial) => ipcRenderer.invoke('connect', serial),
   disconnect: () => ipcRenderer.invoke('disconnect'),
+  checkCA: (serial) => ipcRenderer.invoke('checkCA', serial),
   installCA: (serial) => ipcRenderer.invoke('installCA', serial),
   setAdbPath: (p) => ipcRenderer.invoke('setAdbPath', p),
   clearTraffic: () => ipcRenderer.invoke('clearTraffic'),

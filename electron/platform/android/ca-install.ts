@@ -42,6 +42,21 @@ const hasLabel = async (adb: Adb, serial: string, labels: string[]): Promise<boo
   return nodes.some((n) => wanted.some((w) => norm(n.text).includes(w) || norm(n.desc).includes(w)));
 };
 
+/** Opens Settings > User credentials and looks for GateKeeper's certificate. Returns null when the screen could not be read. */
+export const isCAInstalledOnDevice = async (adb: Adb, serial: string): Promise<boolean | null> => {
+  try {
+    await adb.shell(serial, 'input keyevent KEYCODE_WAKEUP').catch(() => undefined);
+    await adb.shell(serial, 'am start -a com.android.settings.TRUSTED_CREDENTIALS_USER');
+    await sleep(1600);
+    const nodes = await adb.uiNodes(serial);
+    await adb.shell(serial, 'input keyevent KEYCODE_HOME').catch(() => undefined);
+    if (nodes.length === 0) return null;
+    return nodes.some((n) => /gatekeeper debug ca/i.test(n.text) || /gatekeeper debug ca/i.test(n.desc));
+  } catch {
+    return null;
+  }
+};
+
 const REMOTE = '/sdcard/Download/GateKeeper-CA.crt';
 const EMULATOR_PIN = '1234';
 

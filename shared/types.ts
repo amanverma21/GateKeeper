@@ -170,6 +170,7 @@ export interface GateKeeperApi {
   refreshDevices(): Promise<DeviceInfo[]>;
   connect(serial: string): Promise<{ ok: boolean; error?: string }>;
   disconnect(): Promise<{ ok: boolean; error?: string }>;
+  checkCA(serial: string): Promise<boolean | null>;
   installCA(serial: string): Promise<{ ok: boolean; error?: string }>;
   setAdbPath(path: string): Promise<Snapshot>;
   clearTraffic(): Promise<void>;

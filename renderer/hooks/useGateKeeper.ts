@@ -103,6 +103,12 @@ export const useGateKeeper = () => {
     await window.gatekeeper.disconnect();
     setBusy(false);
   };
+  const checkCA = async (serial: string) => {
+    setBusy(true);
+    const found = await window.gatekeeper.checkCA(serial);
+    setBusy(false);
+    return found;
+  };
   const installCA = async (serial: string) => {
     setBusy(true);
     setSteps([]);
@@ -151,7 +157,7 @@ export const useGateKeeper = () => {
   return {
     ready, mcp, iosIssue, canCapture, setMcpEnabled, adbFound, adbPath, devices, status, settings, mocks, traffic, steps, busy,
     toasts, toast, setConditions, replay, paused, setPaused, importTraffic, downloadAdb,
-    connect, disconnect, installCA, clear, saveMock, deleteMock, importMocks, changeAdbPath,
+    connect, disconnect, installCA, checkCA, clear, saveMock, deleteMock, importMocks, changeAdbPath,
     clearSteps: () => setSteps([]),
   };
 };
