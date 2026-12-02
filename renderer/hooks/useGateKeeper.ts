@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DeviceInfo, McpInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, Settings, StepProgress, TrafficEntry } from '../../shared/types';
 
-const MAX_ENTRIES = 3000;
 
 export const useGateKeeper = () => {
   const [ready, setReady] = useState(false);
@@ -55,7 +54,7 @@ export const useGateKeeper = () => {
             else fresh.push(b);
           }
           const updated = prev.map((p) => byId.get(p.id) ?? p);
-          return [...updated, ...fresh].slice(-MAX_ENTRIES);
+          return [...updated, ...fresh];
         });
       }, 100);
     });
@@ -124,7 +123,7 @@ export const useGateKeeper = () => {
     pausedRef.current = p;
     setPausedState(p);
   };
-  const importTraffic = (entries: TrafficEntry[]) => setTraffic((prev) => [...prev, ...entries].slice(-MAX_ENTRIES));
+  const importTraffic = (entries: TrafficEntry[]) => setTraffic((prev) => [...prev, ...entries]);
   const downloadAdb = async () => {
     setBusy(true);
     setSteps([]);

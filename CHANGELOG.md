@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+- No limit on the number of captured calls (each body is still capped in size). Press Clear to free memory.
+- Certificate install checks for a screen lock first. A phone without one gets a clear message (Android requires a lock to install certificates); an emulator gets a PIN set for it.
+
 ## 0.1.4
 - macOS: the logo and name sit on their own row below the window buttons instead of crowding them.
 

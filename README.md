@@ -63,7 +63,8 @@ The first time per device, GateKeeper installs its HTTPS certificate for you.
 Needs `adb`. GateKeeper finds it in Android Studio or your `PATH`, or downloads Google's platform-tools (about 12 MB) with one click.
 
 - Emulators use the emulator's built-in route to your computer. Phones connect through `adb reverse`, so they stay on USB or wireless debugging and need no Wi-Fi setup.
-- The certificate is installed by driving Android Settings. On an emulator with no screen lock it sets the PIN `1234`, because Android refuses certificate installs without one. It never sets a PIN on a real phone.
+- The certificate is installed by driving Android Settings. Android requires a screen lock for this. An emulator with none gets the PIN `1234` (keep it: removing the lock also removes the certificate). A real phone is never changed: GateKeeper tells you to set a lock first.
+- Captured calls are kept until you press Clear; there is no entry limit.
 - Android only trusts user certificates in **debuggable** builds. Release builds and apps that pin certificates refuse the connection.
 - The automatic certificate install reads English Settings labels. In another language GateKeeper shows the manual steps.
 

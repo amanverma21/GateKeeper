@@ -59,13 +59,26 @@ export const installCAOnDevice = async (adb: Adb, serial: string, progress: Prog
 
     await adb.shell(serial, 'input keyevent KEYCODE_WAKEUP').catch(() => undefined);
 
-    // Android only installs CA certificates when the device has a screen lock.
-    // On an emulator with none, set a throwaway PIN so the install can go ahead.
+    // Android only installs CA certificates when the device has a screen lock (and removing the lock later
+    // deletes the installed certificates). On an emulator with none, set a PIN so the install can go ahead.
+    // A real phone is never changed: the person has to set their own lock.
     let knownPin = '';
-    const lockOut = canSetPin ? await adb.shell(serial, `locksettings set-pin ${EMULATOR_PIN}`).catch((e: Error) => e.message) : 'skipped';
-    if (canSetPin && (/set to|pin set|successfully/i.test(lockOut) || lockOut.trim() === '')) {
-      knownPin = EMULATOR_PIN;
-      progress({ step: `Emulator had no screen lock; set PIN ${EMULATOR_PIN} (Android requires one)`, state: 'info' });
+    const noLock = (await adb.shell(serial, 'locksettings get-disabled').catch(() => '')).trim() === 'true';
+    if (noLock) {
+      if (!canSetPin) {
+        const msg = 'This phone has no screen lock. Android will not install certificates without one. Set a PIN, pattern or password in Settings > Security, then press Install again';
+        progress({ step: 'Screen lock needed', detail: msg, state: 'error' });
+        return { ok: false, error: msg };
+      }
+      const lockOut = await adb.shell(serial, `locksettings set-pin ${EMULATOR_PIN}`).catch((e: Error) => e.message);
+      if (/set to|pin set|successfully/i.test(lockOut) || lockOut.trim() === '') {
+        knownPin = EMULATOR_PIN;
+        progress({ step: `Emulator had no screen lock; set PIN ${EMULATOR_PIN}`, detail: 'Android requires a lock to install certificates. Keep it: removing the lock also removes the certificate.', state: 'info' });
+      } else {
+        const msg = `Could not set a screen lock on the emulator. Set one in Settings > Security, then press Install again`;
+        progress({ step: 'Screen lock needed', detail: msg, state: 'error' });
+        return { ok: false, error: msg };
+      }
     }
     progress({ step: 'Opening Android Settings', state: 'running' });
     await adb.shell(serial, 'am start -a android.settings.SECURITY_SETTINGS');
