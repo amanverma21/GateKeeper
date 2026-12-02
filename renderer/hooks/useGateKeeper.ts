@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DeviceInfo, McpInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, Settings, StepProgress, TrafficEntry } from '../shared/types';
+import type { DeviceInfo, McpInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, Settings, StepProgress, TrafficEntry } from '../../shared/types';
 
 const MAX_ENTRIES = 3000;
 

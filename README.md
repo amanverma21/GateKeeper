@@ -16,16 +16,16 @@ No URL changes, no app changes. One click on, one click off. Runs on macOS and W
 macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/amanverma21/GateKeeper/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/amanverma21/GateKeeper/master/scripts/install/install.sh | bash
 ```
 
 Windows (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/amanverma21/GateKeeper/master/install.ps1 | iex
+irm https://raw.githubusercontent.com/amanverma21/GateKeeper/master/scripts/install/install.ps1 | iex
 ```
 
-Both download the latest release for your computer, install it and open it. The macOS script picks Apple silicon or Intel for you and removes the "unidentified developer" prompt. To install a specific version, set `GATEKEEPER_VERSION=v0.1.0` first.
+Both download the latest release for your computer, check its SHA-256 checksum, install it and open it. The macOS script picks Apple silicon or Intel for you and removes the "unidentified developer" prompt. To install a specific version, set `GATEKEEPER_VERSION=v0.1.0` first.
 
 ### From source
 
@@ -99,10 +99,10 @@ Match by URL text, exact URL or regex, and by method. The body editor has JSON h
 
 ## Use it from an AI assistant (MCP)
 
-GateKeeper runs a local MCP server, on by default at `127.0.0.1:8890`. It never listens on the network and refuses requests from web pages. Settings → **AI assistant (MCP)** shows a copy-ready command:
+GateKeeper runs a local MCP server, on by default at `127.0.0.1:8890`. It never listens on the network, refuses requests from web pages, and needs a bearer token. Settings → **AI assistant (MCP)** shows a copy-ready command with your token:
 
 ```bash
-claude mcp add --transport http gatekeeper http://127.0.0.1:8890/mcp
+claude mcp add --transport http gatekeeper http://127.0.0.1:8890/mcp --header "Authorization: Bearer <token>"
 ```
 
 GateKeeper must be open for the tools to work.
@@ -152,14 +152,33 @@ Stack: Electron, TypeScript, React, Vite, CodeMirror 6.
 ## Project layout
 
 ```
-electron/   main process: proxy, adb, simulator, certificate, MCP server
-renderer/   the React interface
-shared/     types used by both
-scripts/    build and dev helpers
+electron/   main process
+  capture/    session controller, traffic store, replay
+  platform/   android (adb), ios (simctl, Mac proxy), emulators
+  proxy/      mockttp proxy
+  security/   certificate authority
+  storage/    settings and mocks
+  mcp/        MCP server and tools
+renderer/   the React interface (components, hooks, lib)
+shared/     types and constants used by both
+scripts/    build, dev and install scripts
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to work on it.
+
+## Security
+
+- The proxy and MCP server listen on `127.0.0.1` only. MCP needs a token and checks the `Host` and `Origin` headers.
+- Your certificate authority key is created on your machine and never leaves it.
+- HAR exports from MCP go to `~/Downloads/GateKeeper` and never overwrite files. SDK downloads ask for confirmation.
+- Captured traffic can contain secrets; treat exports as sensitive. Report problems per [SECURITY.md](SECURITY.md).
 
 ## Limits
 
 - The apps are not code-signed, hence the first-launch prompts above.
 - Real iPhones are not supported, only the iOS Simulator.
-- Linux is not part of the supported builds.
+- Linux is not supported: no builds are published and it is untested.
+
+## License
+
+[MIT](LICENSE)

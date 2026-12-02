@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReplayRequest, TrafficEntry } from '../../shared/types';
-import { prettyBody } from '../utils';
+import { prettyBody } from '../lib/utils';
 import { Icon } from './Icon';
 import { CodeEditor, looksLikeJson, type CodeLanguage } from './CodeEditor';
 

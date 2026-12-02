@@ -1,7 +1,7 @@
 {
   "name": "gatekeeper",
   "productName": "GateKeeper",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "See, search and mock the API calls of an Android emulator, Android phone or iOS Simulator.",
   "main": "dist/main/main.js",
   "private": true,
@@ -109,5 +109,21 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/amanverma21/GateKeeper.git"
-  }
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "bugs": {
+    "url": "https://github.com/amanverma21/GateKeeper/issues"
+  },
+  "keywords": [
+    "proxy",
+    "mitm",
+    "android",
+    "ios-simulator",
+    "mcp",
+    "api-debugging",
+    "electron"
+  ]
 }

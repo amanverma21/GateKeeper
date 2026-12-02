@@ -9,7 +9,7 @@ import { linter, lintGutter } from '@codemirror/lint';
 import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { tags as t } from '@lezer/highlight';
 import { Icon } from './Icon';
-import { formatSize } from '../utils';
+import { formatSize } from '../lib/utils';
 
 export type CodeLanguage = 'json' | 'text';
 

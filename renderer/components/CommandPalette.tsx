@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fuzzy } from '../utils';
+import { fuzzy } from '../lib/utils';
 import { Icon } from './Icon';
 
 export interface Command {

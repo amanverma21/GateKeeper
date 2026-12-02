@@ -1,6 +1,6 @@
 import type { StepProgress } from '../../shared/types';
 import { Icon } from './Icon';
-import { mod } from '../utils';
+import { mod } from '../lib/utils';
 
 export const Activity = ({ steps, onClose }: { steps: StepProgress[]; onClose: () => void }) => {
   if (steps.length === 0) return null;

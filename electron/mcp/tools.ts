@@ -1,131 +1,16 @@
-import http from 'node:http';
 import fs from 'node:fs';
+import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { Adb } from './adb';
-import type { Simctl } from './ios';
-import type { CreateEmulatorRequest, CreateEmulatorResult, DeviceInfo, EmulatorList, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, TrafficEntry } from '../shared/types';
-
-// A small Model Context Protocol server (Streamable HTTP, JSON responses) so an AI assistant can drive GateKeeper.
-// It listens on 127.0.0.1 only and refuses browser origins, so web pages cannot reach it.
-
-export interface McpHost {
-  version: string;
-  status(): ProxyStatus;
-  listDevices(): Promise<DeviceInfo[]>;
-  adb(): Adb;
-  ios(): Simctl;
-  listEmulators(): Promise<EmulatorList>;
-  bootEmulator(platform: 'android' | 'ios', id: string): Promise<{ ok: boolean; error?: string }>;
-  createEmulator(req: CreateEmulatorRequest): Promise<CreateEmulatorResult>;
-  platformOf(serial: string): Promise<'android' | 'ios'>;
-  connect(serial: string): Promise<{ ok: boolean; error?: string }>;
-  disconnect(): Promise<{ ok: boolean; error?: string }>;
-  installCA(serial: string): Promise<{ ok: boolean; error?: string }>;
-  traffic(): TrafficEntry[];
-  clearTraffic(): void;
-  subscribe(cb: (e: TrafficEntry) => void): () => void;
-  mocks(): MockRule[];
-  saveMock(rule: MockRule): MockRule[];
-  deleteMock(id: string): MockRule[];
-  setConditions(c: NetworkConditions): void;
-  replay(r: ReplayRequest): Promise<{ ok: boolean; error?: string; id?: string }>;
-  caPath(): Promise<string>;
-}
-
-type Json = Record<string, unknown>;
-type Content = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string };
-interface ToolResult {
-  content: Content[];
-  isError?: boolean;
-}
-interface Tool {
-  name: string;
-  description: string;
-  inputSchema: Json;
-  run(args: Json): Promise<ToolResult | unknown>;
-}
-
-const obj = (properties: Json, required: string[] = []): Json => ({ type: 'object', properties, required, additionalProperties: false });
-const str = (description: string): Json => ({ type: 'string', description });
-const num = (description: string): Json => ({ type: 'number', description });
-const bool = (description: string): Json => ({ type: 'boolean', description });
-const dict = (description: string): Json => ({ type: 'object', description, additionalProperties: { type: 'string' } });
-
-const text = (v: unknown): ToolResult => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v, null, 2) }] });
-const fail = (message: string): ToolResult => ({ content: [{ type: 'text', text: message }], isError: true });
-
-const NETWORK_PRESETS: Record<string, NetworkConditions> = {
-  online: { preset: 'online', latencyMs: 0, failRate: 0 },
-  fast3g: { preset: 'fast3g', latencyMs: 150, failRate: 0 },
-  slow3g: { preset: 'slow3g', latencyMs: 800, failRate: 0 },
-  flaky: { preset: 'flaky', latencyMs: 200, failRate: 20 },
-  offline: { preset: 'offline', latencyMs: 0, failRate: 0 },
-};
-
-const HOP = /^(connection|keep-alive|transfer-encoding|content-length|content-encoding|date|server|via)$/i;
-const PKG = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
-const shq = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
-const KEYS: Record<string, number> = { back: 4, home: 3, enter: 66, recents: 187, menu: 82, delete: 67, tab: 61, up: 19, down: 20, left: 21, right: 22, volume_up: 24, volume_down: 25, power: 26 };
-
-const row = (e: TrafficEntry) => ({
-  id: e.id,
-  time: new Date(e.startedAt).toISOString(),
-  method: e.method,
-  status: e.status ?? (e.error ? 'error' : 'pending'),
-  url: e.url,
-  ms: e.durationMs,
-  size: e.resSize,
-  mocked: !!e.mockId || undefined,
-  error: e.error,
-});
-
-const clip = (s: string | undefined, max: number) => (s && s.length > max ? `${s.slice(0, max)}\n… (${s.length - max} more characters)` : s);
-
-const matchStatus = (e: TrafficEntry, f: string): boolean => {
-  if (f === 'error') return !!e.error || (e.status ?? 0) >= 400;
-  if (f === 'pending') return e.status === undefined && !e.error;
-  const m = /^([1-5])xx$/i.exec(f);
-  if (m) return Math.floor((e.status ?? 0) / 100) === Number(m[1]);
-  return String(e.status) === f;
-};
-
-const toHarEntries = (entries: TrafficEntry[]) => {
-  const pairs = (h?: Record<string, string>) => Object.entries(h ?? {}).map(([name, value]) => ({ name, value }));
-  return {
-    log: {
-      version: '1.2',
-      creator: { name: 'GateKeeper', version: '0.1.0' },
-      entries: entries
-        .filter((e) => e.status !== undefined || e.error)
-        .map((e) => ({
-          startedDateTime: new Date(e.startedAt).toISOString(),
-          time: e.durationMs ?? 0,
-          request: {
-            method: e.method, url: e.url, httpVersion: 'HTTP/1.1', cookies: [], headers: pairs(e.reqHeaders), queryString: [],
-            headersSize: -1, bodySize: e.reqBody?.length ?? 0,
-            ...(e.reqBody ? { postData: { mimeType: e.reqHeaders['content-type'] ?? '', text: e.reqBody } } : {}),
-          },
-          response: {
-            status: e.status ?? 0, statusText: '', httpVersion: 'HTTP/1.1', cookies: [], headers: pairs(e.resHeaders),
-            content: { size: e.resSize ?? 0, mimeType: e.resHeaders?.['content-type'] ?? '', text: e.resBody ?? '' },
-            redirectURL: '', headersSize: -1, bodySize: e.resSize ?? 0,
-          },
-          cache: {}, timings: { send: 0, wait: e.durationMs ?? 0, receive: 0 },
-        })),
-    },
-  };
-};
-
-const toCurl = (e: TrafficEntry): string => {
-  const parts = [`curl -X ${e.method} ${shq(e.url)}`];
-  for (const [k, v] of Object.entries(e.reqHeaders)) if (!/^(host|content-length|accept-encoding|connection)$/i.test(k)) parts.push(`-H ${shq(`${k}: ${v}`)}`);
-  if (e.reqBody) parts.push(`--data-raw ${shq(e.reqBody)}`);
-  return parts.join(' \\\n  ');
-};
+import type { MockRule, NetworkConditions, TrafficEntry } from '../../shared/types';
+import type { Json, McpHost, Tool, ToolResult } from './types';
+import { HOP, KEYS, NETWORK_PRESETS, PKG, SERIAL, bool, clip, dict, fail, intArg, matchStatus, num, obj, row, shq, str, text, toCurl, toHarEntries } from './helpers';
 
 export const createTools = (h: McpHost): Tool[] => {
   const pickSerial = async (given?: unknown): Promise<string> => {
-    if (typeof given === 'string' && given) return given;
+    if (typeof given === 'string' && given) {
+      if (!SERIAL.test(given)) throw new Error('Invalid device serial.');
+      return given;
+    }
     const connected = h.status().connectedSerial;
     if (connected) return connected;
     const ready = (await h.listDevices()).filter((d) => d.state === 'device');
@@ -224,7 +109,10 @@ export const createTools = (h: McpHost): Tool[] => {
       description: 'Create a new emulator when none exists. Android may need to download a system image (about 1.5 GB); that only happens with allowDownload true, so ask the user first.',
       inputSchema: obj({ platform: { type: 'string', enum: ['android', 'ios'] }, deviceId: str('Device model from list_emulators create.*.devices. Optional.'), name: str('Optional name.'), allowDownload: bool('Allow the 1.5 GB Android image download.') }, ['platform']),
       run: async (a) => {
-        const r = await h.createEmulator({ platform: a.platform as 'android' | 'ios', deviceId: a.deviceId as string | undefined, name: a.name as string | undefined, allowDownload: !!a.allowDownload });
+        // Downloading gigabytes and accepting a license is the person's decision, not something an assistant can approve alone.
+        let allow = !!a.allowDownload;
+        if (allow && !(await h.confirm('Download an Android system image?', 'An assistant asked GateKeeper to download about 1.5 GB from Google and accept the Android SDK license.'))) allow = false;
+        const r = await h.createEmulator({ platform: a.platform as 'android' | 'ios', deviceId: a.deviceId as string | undefined, name: a.name as string | undefined, allowDownload: allow });
         if (r.needsDownload) return fail(`A system image is needed first: ${r.needsDownload.label}, about ${r.needsDownload.size}. Ask the user, then call again with allowDownload true.`);
         return r.ok ? r : fail(r.error ?? 'Could not create it');
       },
@@ -270,8 +158,8 @@ export const createTools = (h: McpHost): Tool[] => {
         limit: num('Rows to return. Default 50, max 500.'),
       }),
       run: async (a) => {
-        const limit = Math.min(500, Math.max(1, Number(a.limit ?? 50)));
-        const since = a.sinceMinutes ? Date.now() - Number(a.sinceMinutes) * 60000 : 0;
+        const limit = intArg(a.limit, 50, 1, 500);
+        const since = a.sinceMinutes ? Date.now() - intArg(a.sinceMinutes, 0, 0, 100000) * 60000 : 0;
         const needle = typeof a.search === 'string' ? a.search.toLowerCase() : '';
         const all = h.traffic().filter((e) => {
           if (a.host && !e.host.toLowerCase().includes(String(a.host).toLowerCase())) return false;
@@ -293,7 +181,7 @@ export const createTools = (h: McpHost): Tool[] => {
       inputSchema: obj({ id: str('Request id from list_traffic.'), maxBodyChars: num('Cut each body at this length. Default 20000.') }, ['id']),
       run: async (a) => {
         const e = findEntry(a.id);
-        const max = Number(a.maxBodyChars ?? 20000);
+        const max = intArg(a.maxBodyChars, 20000, 100, 500000);
         let query: Record<string, string> = {};
         try {
           query = Object.fromEntries(new URL(e.url).searchParams.entries());
@@ -309,7 +197,7 @@ export const createTools = (h: McpHost): Tool[] => {
       description: 'Wait until a request matching the filter finishes, then return it. Start waiting, then trigger the action in the app. Times out after timeoutSeconds.',
       inputSchema: obj({ urlContains: str('Text the URL must contain.'), method: str('Optional method.'), timeoutSeconds: num('Default 20, max 120.') }, ['urlContains']),
       run: async (a) => {
-        const limit = Math.min(120, Number(a.timeoutSeconds ?? 20)) * 1000;
+        const limit = intArg(a.timeoutSeconds, 20, 1, 120) * 1000;
         const ok = (e: TrafficEntry) =>
           e.url.includes(String(a.urlContains)) && (!a.method || e.method.toUpperCase() === String(a.method).toUpperCase()) && (e.status !== undefined || !!e.error);
         return new Promise<ToolResult>((resolve) => {
@@ -342,14 +230,19 @@ export const createTools = (h: McpHost): Tool[] => {
     },
     {
       name: 'export_har',
-      description: 'Export captured requests as HAR. Pass "path" to save to a file, otherwise the HAR is returned inline (can be large).',
-      inputSchema: obj({ path: str('Absolute file path to write, for example /Users/me/Downloads/session.har.'), urlContains: str('Only include matching URLs.') }),
+      description: 'Export captured requests as HAR. Pass "path" (a file name) to save it in GateKeeper\'s exports folder, otherwise the HAR is returned inline (can be large).',
+      inputSchema: obj({ path: str('File name to create, for example session.har. Saved in the exports folder; existing files are never overwritten.'), urlContains: str('Only include matching URLs.') }),
       run: async (a) => {
         const entries = h.traffic().filter((e) => !a.urlContains || e.url.includes(String(a.urlContains)));
-        const har = JSON.stringify(toHarEntries(entries), null, 2);
+        const har = JSON.stringify(toHarEntries(entries, h.version), null, 2);
         if (typeof a.path === 'string' && a.path) {
-          fs.writeFileSync(a.path, har);
-          return { ok: true, path: a.path, entries: entries.length };
+          // HARs hold tokens and cookies, so only write them to a folder the person owns, as a new .har file.
+          const dir = h.exportDir();
+          const target = path.resolve(dir, path.basename(a.path.endsWith('.har') ? a.path : `${a.path}.har`));
+          if (fs.existsSync(target)) throw new Error(`${target} already exists. Choose another file name.`);
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(target, har, { mode: 0o600, flag: 'wx' });
+          return { ok: true, path: target, entries: entries.length };
         }
         return har;
       },
@@ -588,112 +481,3 @@ export const createTools = (h: McpHost): Tool[] => {
   ];
   return tools;
 };
-
-export class McpServer {
-  private server: http.Server | null = null;
-  port = 0;
-
-  constructor(private host: McpHost) {}
-
-  get running(): boolean {
-    return this.server !== null;
-  }
-
-  async start(port: number): Promise<void> {
-    if (this.server) return;
-    const tools = createTools(this.host);
-    const byName = new Map(tools.map((t) => [t.name, t]));
-
-    const reply = (res: http.ServerResponse, code: number, payload?: unknown) => {
-      res.writeHead(code, { 'content-type': 'application/json' });
-      res.end(payload === undefined ? '' : JSON.stringify(payload));
-    };
-
-    const handle = async (msg: { id?: string | number; method?: string; params?: Json }): Promise<unknown | undefined> => {
-      const { id, method, params } = msg;
-      if (id === undefined || id === null) return undefined; // notification
-      const ok = (result: unknown) => ({ jsonrpc: '2.0', id, result });
-      const err = (code: number, message: string) => ({ jsonrpc: '2.0', id, error: { code, message } });
-      switch (method) {
-        case 'initialize':
-          return ok({
-            protocolVersion: (params?.protocolVersion as string) ?? '2025-03-26',
-            capabilities: { tools: { listChanged: false } },
-            serverInfo: { name: 'gatekeeper', version: this.host.version },
-            instructions:
-              'GateKeeper captures and mocks the HTTP(S) traffic of an Android emulator, an Android phone or an iOS Simulator. Start with get_status. Use start_capture to begin, list_traffic / get_request to inspect, create_mock to fake responses, stop_capture to restore the device.',
-          });
-        case 'ping':
-          return ok({});
-        case 'tools/list':
-          return ok({ tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })) });
-        case 'tools/call': {
-          const tool = byName.get(String(params?.name));
-          if (!tool) return err(-32602, `Unknown tool ${String(params?.name)}`);
-          try {
-            const out = (await tool.run((params?.arguments as Json) ?? {})) as ToolResult;
-            return ok(out && Array.isArray(out.content) ? out : text(out ?? { ok: true }));
-          } catch (e) {
-            return ok(fail(e instanceof Error ? e.message : String(e)));
-          }
-        }
-        default:
-          return err(-32601, `Method not found: ${String(method)}`);
-      }
-    };
-
-    this.server = http.createServer((req, res) => {
-      // Block web pages (DNS rebinding and cross-site requests): browsers always send Origin, MCP clients do not.
-      const hostHeader = (req.headers.host ?? '').toLowerCase();
-      if (req.headers.origin || !/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(hostHeader)) return reply(res, 403, { error: 'Forbidden' });
-      if ((req.url ?? '').split('?')[0] !== '/mcp') return reply(res, 404, { error: 'Use /mcp' });
-      if (req.method === 'DELETE') return reply(res, 200, {});
-      if (req.method !== 'POST') {
-        res.writeHead(405, { allow: 'POST' });
-        return res.end();
-      }
-      const chunks: Buffer[] = [];
-      let size = 0;
-      req.on('data', (c: Buffer) => {
-        size += c.length;
-        if (size > 8 * 1024 * 1024) req.destroy();
-        else chunks.push(c);
-      });
-      req.on('end', () => {
-        void (async () => {
-          let parsed: unknown;
-          try {
-            parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-          } catch {
-            return reply(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
-          }
-          const batch = Array.isArray(parsed);
-          const list = (batch ? parsed : [parsed]) as Parameters<typeof handle>[0][];
-          const results = (await Promise.all(list.map((m) => handle(m)))).filter((r) => r !== undefined);
-          if (results.length === 0) {
-            res.writeHead(202);
-            return res.end();
-          }
-          reply(res, 200, batch ? results : results[0]);
-        })();
-      });
-    });
-
-    await new Promise<void>((resolve, reject) => {
-      this.server!.once('error', reject);
-      this.server!.listen(port, '127.0.0.1', () => {
-        this.port = port;
-        resolve();
-      });
-    }).catch((e) => {
-      this.server = null;
-      throw e;
-    });
-  }
-
-  async stop(): Promise<void> {
-    const s = this.server;
-    this.server = null;
-    if (s) await new Promise<void>((r) => s.close(() => r()));
-  }
-}

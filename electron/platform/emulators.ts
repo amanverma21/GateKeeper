@@ -2,17 +2,21 @@ import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Adb } from './adb';
-import { friendlyXcodeError, iosSupported } from './ios';
-import type { CreateEmulatorRequest, CreateEmulatorResult, EmulatorInfo, EmulatorList } from '../shared/types';
+import type { Adb } from './android/adb';
+import { friendlyXcodeError, iosSupported } from './ios/simctl';
+import type { CreateEmulatorRequest, CreateEmulatorResult, EmulatorInfo, EmulatorList } from '../../shared/types';
 
 const isWin = process.platform === 'win32';
 const exe = (n: string) => (isWin ? `${n}.exe` : n);
 const bat = (n: string) => (isWin ? `${n}.bat` : n);
 
+// Windows cannot start .bat files (avdmanager, sdkmanager) directly any more; they have to go through cmd.exe.
+const needsShell = (cmd: string) => isWin && /\.(bat|cmd)$/i.test(cmd);
+
 const run = (cmd: string, args: string[], opts: { timeout?: number; env?: NodeJS.ProcessEnv; input?: string } = {}): Promise<string> =>
   new Promise((resolve, reject) => {
-    const p = execFile(cmd, args, { timeout: opts.timeout ?? 30000, maxBuffer: 64 * 1024 * 1024, env: opts.env ?? process.env }, (err, stdout, stderr) => {
+    const [file, argv] = needsShell(cmd) ? ['cmd.exe', ['/d', '/s', '/c', `"${[cmd, ...args].map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ')}"`]] : [cmd, args];
+    const p = execFile(file, argv, { timeout: opts.timeout ?? 30000, maxBuffer: 64 * 1024 * 1024, env: opts.env ?? process.env, windowsVerbatimArguments: needsShell(cmd) }, (err, stdout, stderr) => {
       if (err) reject(new Error((stderr || stdout || err.message).toString().trim()));
       else resolve(stdout.toString());
     });
@@ -299,7 +303,7 @@ export const createEmulator = async (adb: Adb, req: CreateEmulatorRequest, progr
     const finalName = existing.includes(name) ? uniqueName(name, existing).replace(/ /g, '_') : name;
     progress('Creating the emulator', finalName, 'running');
     // avdmanager asks whether to create a custom hardware profile; answer no.
-    await run(avdmanager, ['create', 'avd', '-n', finalName, '-k', image, '-d', req.deviceId || 'pixel_8', '--force'], { env, input: 'no\n', timeout: 120000 });
+    await run(avdmanager, ['create', 'avd', '-n', finalName, '-k', image, '-d', req.deviceId || 'pixel_8'], { env, input: 'no\n', timeout: 120000 });
     progress('Creating the emulator', finalName, 'done');
     return { ok: true, id: finalName, name: finalName };
   } catch (e) {

@@ -1,7 +1,7 @@
 import type { DeviceInfo } from '../../shared/types';
-import type { useGateKeeper } from '../useGateKeeper';
+import type { useGateKeeper } from '../hooks/useGateKeeper';
 import { Icon } from './Icon';
-import { mod } from '../utils';
+import { mod } from '../lib/utils';
 
 export type Page = 'traffic' | 'mocks' | 'network' | 'settings';
 type T = ReturnType<typeof useGateKeeper>;

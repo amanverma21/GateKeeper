@@ -1,4 +1,4 @@
-import type { MockRule, TrafficEntry } from '../shared/types';
+import type { MockRule, TrafficEntry } from '../../shared/types';
 
 export const prettyBody = (text: string | undefined, headers?: Record<string, string>): string => {
   if (!text) return '';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { MockRule, TrafficEntry } from '../../shared/types';
-import { contentType, formatSize, formatTime, parseJwt, prettyBody, statusClass, toCurl, toFetch } from '../utils';
+import { contentType, formatSize, formatTime, parseJwt, prettyBody, statusClass, toCurl, toFetch } from '../lib/utils';
 import { Icon } from './Icon';
 import { JsonTree } from './JsonTree';
 import { CodeEditor, looksLikeJson } from './CodeEditor';

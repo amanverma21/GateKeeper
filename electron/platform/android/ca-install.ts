@@ -1,37 +1,6 @@
-import { app } from 'electron';
-import fs from 'node:fs';
-import path from 'node:path';
-import * as mockttp from 'mockttp';
 import type { Adb } from './adb';
-import type { StepProgress } from '../shared/types';
-
-const dir = () => path.join(app.getPath('userData'), 'ca');
-const keyFile = () => path.join(dir(), 'gatekeeper-ca-key.pem');
-const certFile = () => path.join(dir(), 'gatekeeper-ca.crt');
-
-export const caCertPath = () => certFile();
-
-export interface CaPair {
-  key: string;
-  cert: string;
-}
-
-export const loadOrCreateCA = async (): Promise<CaPair> => {
-  try {
-    const key = fs.readFileSync(keyFile(), 'utf8');
-    const cert = fs.readFileSync(certFile(), 'utf8');
-    return { key, cert };
-  } catch {
-    const ca = await mockttp.generateCACertificate({
-      subject: { commonName: 'GateKeeper Debug CA', organizationName: 'GateKeeper' },
-      bits: 2048,
-    });
-    fs.mkdirSync(dir(), { recursive: true });
-    fs.writeFileSync(keyFile(), ca.key, { mode: 0o600 });
-    fs.writeFileSync(certFile(), ca.cert);
-    return ca;
-  }
-};
+import type { StepProgress } from '../../../shared/types';
+import { caCertPath } from '../../security/ca';
 
 type Progress = (p: StepProgress) => void;
 
@@ -84,7 +53,7 @@ const EMULATOR_PIN = '1234';
 export const installCAOnDevice = async (adb: Adb, serial: string, progress: Progress, canSetPin: boolean): Promise<{ ok: boolean; error?: string }> => {
   try {
     progress({ step: 'Sending certificate to the device', state: 'running' });
-    await adb.push(serial, certFile(), REMOTE);
+    await adb.push(serial, caCertPath(), REMOTE);
     await adb.shell(serial, `am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://${REMOTE}`).catch(() => undefined);
     progress({ step: 'Sending certificate to the device', state: 'done' });
 

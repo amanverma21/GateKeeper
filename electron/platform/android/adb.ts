@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { DeviceInfo } from '../shared/types';
+import type { DeviceInfo } from '../../../shared/types';
 
 const isWin = process.platform === 'win32';
 const adbName = isWin ? 'adb.exe' : 'adb';

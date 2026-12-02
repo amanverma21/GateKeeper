@@ -1,7 +1,8 @@
 import * as mockttp from 'mockttp';
 import { randomUUID } from 'node:crypto';
-import type { MockRule, NetworkConditions, TrafficEntry } from '../shared/types';
-import type { CaPair } from './ca';
+import net from 'node:net';
+import type { MockRule, NetworkConditions, TrafficEntry } from '../../shared/types';
+import type { CaPair } from '../security/ca';
 
 const MAX_BODY = 512 * 1024;
 // Only local dev servers may use self-signed certificates. Ignoring errors for every host breaks Electron's TLS stack.
@@ -60,6 +61,23 @@ const matches = (rule: MockRule, method: string, url: string): boolean => {
   }
 };
 
+// mockttp listens on every network interface and has no option to change that. The proxy would then be usable by anyone on
+// the same Wi-Fi. Devices reach it through this computer's loopback address (emulator 10.0.2.2, adb reverse, simulator), so
+// bind to 127.0.0.1 only, for the duration of the start call.
+const listenOnLoopback = async <T>(start: () => Promise<T>): Promise<T> => {
+  const original = net.Server.prototype.listen;
+  net.Server.prototype.listen = function (this: net.Server, ...args: unknown[]) {
+    const call = original as (...a: unknown[]) => net.Server;
+    if (args.length === 1 && typeof args[0] === 'number') return call.call(this, args[0], '127.0.0.1');
+    return call.apply(this, args);
+  } as typeof net.Server.prototype.listen;
+  try {
+    return await start();
+  } finally {
+    net.Server.prototype.listen = original;
+  }
+};
+
 export interface ProxyEvents {
   onTraffic(entry: TrafficEntry): void;
   onHttpsDecrypted(): void;
@@ -88,6 +106,14 @@ export class ProxyService {
 
   setConditions(c: NetworkConditions): void {
     this.conditions = c;
+  }
+
+  // The per-request bookkeeping is only needed until the response is done.
+  private forget(id: string): void {
+    this.entries.delete(id);
+    this.mockHits.delete(id);
+    this.notes.delete(id);
+    this.respRules.delete(id);
   }
 
   private emit(e: TrafficEntry): void {
@@ -152,6 +178,7 @@ export class ProxyService {
       e.resSize = b.size;
       e.durationMs = Date.now() - e.startedAt;
       this.emit(e);
+      this.forget(res.id);
     });
 
     await server.on('abort', (req) => {
@@ -160,6 +187,7 @@ export class ProxyService {
       e.error = e.error ?? 'Connection aborted';
       e.durationMs = Date.now() - e.startedAt;
       this.emit(e);
+      this.forget(req.id);
     });
 
     await server.on('tls-client-error', (err) => {
@@ -253,7 +281,7 @@ export class ProxyService {
     });
     await server.forAnyWebSocket().thenPassThrough({ ignoreHostHttpsErrors: LOCAL_HOSTS, transformRequest: toLocalhost });
 
-    await server.start(port);
+    await listenOnLoopback(() => server.start(port));
     this.server = server;
     this.port = server.port;
   }

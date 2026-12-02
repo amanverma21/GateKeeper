@@ -1,6 +1,6 @@
 import type { MockRule } from '../../shared/types';
-import type { useGateKeeper } from '../useGateKeeper';
-import { blankMock } from '../utils';
+import type { useGateKeeper } from '../hooks/useGateKeeper';
+import { blankMock } from '../lib/utils';
 import { Icon } from './Icon';
 
 type T = ReturnType<typeof useGateKeeper>;

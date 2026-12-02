@@ -80,6 +80,7 @@ export interface Settings {
   caInstalledOn: string[]; // device serials where the CA was installed from GateKeeper
   mcpEnabled: boolean;
   mcpPort: number;
+  mcpToken?: string; // never sent to the window; see McpInfo.token
   // Mac proxy values saved while an iOS simulator is being captured, so they can be restored even after a crash.
   iosProxyBackup?: Record<string, { web: SavedProxy; secure: SavedProxy }>;
 }
@@ -89,6 +90,7 @@ export interface McpInfo {
   running: boolean;
   port: number;
   url: string;
+  token: string;
   error?: string;
 }
 

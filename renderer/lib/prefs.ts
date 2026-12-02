@@ -45,7 +45,7 @@ const KEY = 'gatekeeper.prefs.v1';
 
 const load = (): Prefs => {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem('tapline.prefs.v1') ?? '{}') as Partial<Prefs>;
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>;
     const columns = { ...DEFAULT_COLUMNS, ...(saved.columns ?? {}) };
     // v2: "Started" became a default column. Turn it on once for people who saved their layout earlier.
     if (saved.colsVersion !== 2) columns.started = true;

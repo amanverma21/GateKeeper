@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MockRule, TrafficEntry } from '../shared/types';
-import { useGateKeeper } from './useGateKeeper';
-import { usePrefs } from './prefs';
+import { useGateKeeper } from './hooks/useGateKeeper';
+import { usePrefs } from './lib/prefs';
 import { Sidebar, type Page } from './components/Sidebar';
 import { TrafficPage } from './components/TrafficPage';
 import { MocksPage } from './components/MocksPage';
@@ -13,8 +13,8 @@ import { MockEditor } from './components/MockEditor';
 import { Composer } from './components/Composer';
 import { CommandPalette, type Command } from './components/CommandPalette';
 import { Activity, ShortcutsOverlay, Toasts } from './components/Overlays';
-import { blankMock, mockFromEntry, mod, toHar } from './utils';
-import { applyTheme, THEMES } from './themes';
+import { blankMock, mockFromEntry, mod, toHar } from './lib/utils';
+import { applyTheme, THEMES } from './lib/themes';
 
 const TITLES: Record<Page, string> = { traffic: 'Traffic', mocks: 'Mocks', network: 'Network conditions', settings: 'Settings' };
 

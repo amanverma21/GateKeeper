@@ -1,6 +1,6 @@
-import type { useGateKeeper } from '../useGateKeeper';
+import type { useGateKeeper } from '../hooks/useGateKeeper';
 import { Icon } from './Icon';
-import { mod } from '../utils';
+import { mod } from '../lib/utils';
 
 type T = ReturnType<typeof useGateKeeper>;
 

@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { useGateKeeper } from '../useGateKeeper';
-import type { Density, Prefs } from '../prefs';
+import type { useGateKeeper } from '../hooks/useGateKeeper';
+import type { Density, Prefs } from '../lib/prefs';
 import { Icon } from './Icon';
-import { ACCENTS, THEMES } from '../themes';
+import { ACCENTS, THEMES } from '../lib/themes';
 
 type T = ReturnType<typeof useGateKeeper>;
 
@@ -17,8 +17,8 @@ interface Props {
 
 export const SettingsPage = ({ t, prefs, update, resetPrefs, serial, showShortcuts }: Props) => {
   const [adb, setAdb] = useState(t.adbPath);
-  const mcpCommand = `claude mcp add --transport http gatekeeper ${t.mcp?.url ?? ''}`;
-  const mcpJson = JSON.stringify({ mcpServers: { gatekeeper: { type: 'http', url: t.mcp?.url ?? '' } } });
+  const mcpCommand = `claude mcp add --transport http gatekeeper ${t.mcp?.url ?? ''} --header "Authorization: Bearer ${t.mcp?.token ?? ''}"`;
+  const mcpJson = JSON.stringify({ mcpServers: { gatekeeper: { type: 'http', url: t.mcp?.url ?? '', headers: { Authorization: `Bearer ${t.mcp?.token ?? ''}` } } } });
   const trusted = !!serial && !!t.settings?.caInstalledOn.includes(serial);
   return (
     <div className="page">
@@ -85,7 +85,7 @@ export const SettingsPage = ({ t, prefs, update, resetPrefs, serial, showShortcu
 
         <section className="panel">
           <h3>AI assistant (MCP)</h3>
-          <p className="hint">Let Claude or another MCP client drive GateKeeper: read traffic, create mocks, connect devices, tap through the app. It only listens on this computer.</p>
+          <p className="hint">Let Claude or another MCP client drive GateKeeper: read traffic, create mocks, connect devices, tap through the app. It only listens on this computer and needs the access token in the command below.</p>
           <div className="row-actions">
             <button className={t.mcp?.enabled ? 'btn sm primary' : 'btn sm'} onClick={() => void t.setMcpEnabled(!t.mcp?.enabled)}>
               {t.mcp?.enabled ? 'On' : 'Off'}

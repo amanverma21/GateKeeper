@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { MockRule, TrafficEntry } from '../../shared/types';
-import type { useGateKeeper } from '../useGateKeeper';
-import { COLUMNS, DEFAULT_COLUMNS, type ColId, type Prefs, type StatusFilter } from '../prefs';
-import { contentType, formatClock, formatSize, formatTime, fromHar, isLocalHost, mod, statusClass } from '../utils';
+import type { useGateKeeper } from '../hooks/useGateKeeper';
+import { COLUMNS, DEFAULT_COLUMNS, type ColId, type Prefs, type StatusFilter } from '../lib/prefs';
+import { contentType, formatClock, formatSize, formatTime, fromHar, isLocalHost, mod, statusClass } from '../lib/utils';
 import { DetailPanel } from './DetailPanel';
 import { EmptyHero } from './EmptyHero';
 import { Icon } from './Icon';

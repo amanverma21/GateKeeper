@@ -1,5 +1,5 @@
 import type { NetworkConditions, NetworkPreset } from '../../shared/types';
-import type { useGateKeeper } from '../useGateKeeper';
+import type { useGateKeeper } from '../hooks/useGateKeeper';
 import { Icon } from './Icon';
 
 type T = ReturnType<typeof useGateKeeper>;
