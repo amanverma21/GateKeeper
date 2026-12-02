@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.3
+- Certificate install now says clearly when Android Settings cannot be read (another UI-automation or accessibility tool holds the device) instead of the misleading "could not find Encryption & credentials".
+
 ## 0.1.2
 - Code reorganised into `electron/{capture,platform,proxy,security,storage,mcp}`.
 - Security: proxy and MCP bound to loopback, MCP bearer token, sandboxed window, navigation guard, HAR export confined to `~/Downloads/GateKeeper`, confirmation before SDK downloads.

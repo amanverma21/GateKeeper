@@ -70,6 +70,9 @@ export const installCAOnDevice = async (adb: Adb, serial: string, progress: Prog
     progress({ step: 'Opening Android Settings', state: 'running' });
     await adb.shell(serial, 'am start -a android.settings.SECURITY_SETTINGS');
     await sleep(1500);
+    if ((await adb.uiNodes(serial)).length === 0) {
+      throw new Error('Could not read the screen. Another accessibility or UI-automation tool may be using the device; close it and try again');
+    }
 
     // Android 14+: Security & privacy > More security & privacy > Encryption & credentials
     progress({ step: 'Finding Encryption & credentials', state: 'running' });
