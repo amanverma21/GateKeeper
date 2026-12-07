@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.9
+- Clearer MCP error when a client connects without the access token (it no longer looks like an OAuth problem), and a README hint.
+
 ## 0.1.8
 - The version shows in the sidebar and in Settings → About and updates.
 - Update check: GateKeeper looks for a newer release on GitHub at start (can be turned off), shows an "Update to x" button, and downloads the installer for your computer to Downloads after checking its SHA-256. You then open it yourself.

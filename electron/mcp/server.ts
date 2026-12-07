@@ -70,7 +70,7 @@ export class McpServer {
       // Block web pages (DNS rebinding and cross-site requests): browsers always send Origin, MCP clients do not.
       const hostHeader = (req.headers.host ?? '').toLowerCase();
       if (req.headers.origin || !/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(hostHeader)) return reply(res, 403, { error: 'Forbidden' });
-      if ((req.url ?? '').split('?')[0] !== '/mcp') return reply(res, 404, { error: 'Use /mcp' });
+      if ((req.url ?? '').split('?')[0] !== '/mcp') return reply(res, 404, { error: 'Use /mcp. GateKeeper does not use OAuth sign-in: send the access token as an "Authorization: Bearer <token>" header. Copy the ready command from GateKeeper > Settings > AI assistant (MCP).' });
       // Any program on this computer can reach 127.0.0.1, so every call must carry the access token from Settings.
       if (!this.authorized(req.headers.authorization)) {
         res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' });

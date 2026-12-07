@@ -106,7 +106,7 @@ GateKeeper runs a local MCP server, on by default at `127.0.0.1:8890`. It never 
 claude mcp add --transport http gatekeeper http://127.0.0.1:8890/mcp --header "Authorization: Bearer <token>"
 ```
 
-GateKeeper must be open for the tools to work.
+GateKeeper must be open for the tools to work. If your client says "Dynamic Client Registration rejected", it was added without the token: remove it and add it again with the full command above (the `--header` part is required).
 
 | Area | Tools |
 | --- | --- |
