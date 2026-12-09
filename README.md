@@ -123,7 +123,7 @@ Try: "start capture on the emulator, open the app and show me the failing calls"
 
 ## Keyboard
 
-`Cmd/Ctrl+K` command palette · `Cmd/Ctrl+Enter` start or stop · `Cmd/Ctrl+F` search · `Cmd/Ctrl+1-4` pages · `?` all shortcuts.
+`Cmd/Ctrl+K` command palette · `Cmd/Ctrl+Enter` start or stop · `Cmd/Ctrl+F` search · `Cmd/Ctrl+1-6` pages · `?` all shortcuts.
 
 ## Build the installers
 

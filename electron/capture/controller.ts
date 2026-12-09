@@ -23,6 +23,8 @@ let connectedSerial: string | undefined;
 let connectedPlatform: 'android' | 'ios' = 'android';
 let proxyAddress: string | undefined;
 let httpsTrusted: boolean | null = null;
+const otherHosts = new Set<string>();
+let otherTimer: NodeJS.Timeout | null = null;
 let tlsErrors = 0;
 let conditions: NetworkConditions = { preset: 'online', latencyMs: 0, failRate: 0 };
 
@@ -45,6 +47,9 @@ export const status = (): ProxyStatus => ({
   proxyAddress,
   httpsTrusted,
   trustedSerials: getSettings().caInstalledOn,
+  scopeMode: getSettings().scopeMode,
+  scopeHosts: getSettings().scopeHosts,
+  otherHosts: [...otherHosts].sort(),
   tlsErrors,
   conditions,
 });
@@ -166,6 +171,13 @@ export const installCert = async (serial: string, device?: DeviceInfo): Promise<
   return r;
 };
 
+/** Which HTTPS hosts GateKeeper decrypts. Takes effect the next time capturing starts (the proxy is created then). */
+export const setScope = (mode: 'all' | 'selected', hosts: string[]): void => {
+  const clean = [...new Set(hosts.map((h) => String(h).trim().toLowerCase()).filter((h) => /^[a-z0-9.*-]+(:\d+)?$/.test(h)))].slice(0, 200);
+  updateSettings({ scopeMode: mode === 'selected' ? 'selected' : 'all', scopeHosts: clean });
+  pushStatus();
+};
+
 /** Asks an Android device whether it already trusts the certificate, and remembers the answer. iOS is tracked from installs only. */
 export const checkCert = async (serial: string): Promise<boolean | null> => {
   const dev = (await listDevices()).find((d) => d.serial === serial);
@@ -194,6 +206,15 @@ const startProxy = async (): Promise<void> => {
       }
       pushStatus();
     },
+    onPassthroughHost: (host) => {
+      if (otherHosts.has(host)) return;
+      otherHosts.add(host);
+      if (otherTimer) return;
+      otherTimer = setTimeout(() => {
+        otherTimer = null;
+        pushStatus();
+      }, 400);
+    },
     onTlsError: () => {
       tlsErrors += 1;
       if (httpsTrusted === null) httpsTrusted = false;
@@ -205,7 +226,7 @@ const startProxy = async (): Promise<void> => {
   const base = getSettings().port;
   for (let i = 0; i < PROXY_PORT_SPAN; i++) {
     try {
-      await proxy.start(base + i);
+      await proxy.start(base + i, getSettings().scopeMode === 'selected' ? getSettings().scopeHosts : []);
       return;
     } catch (e) {
       if (!/EADDRINUSE/.test(String(e)) || i === PROXY_PORT_SPAN - 1) throw e;

@@ -5,6 +5,7 @@ import { COLUMNS, DEFAULT_COLUMNS, type ColId, type Prefs, type StatusFilter } f
 import { contentType, formatClock, formatSize, formatTime, fromHar, isLocalHost, mod, statusClass } from '../lib/utils';
 import { DetailPanel } from './DetailPanel';
 import { EmptyHero } from './EmptyHero';
+import { HostPicker } from './HostPicker';
 import { Icon } from './Icon';
 import { SplitPane } from './SplitPane';
 
@@ -45,7 +46,7 @@ const matchStatus = (e: TrafficEntry, f: StatusFilter): boolean => {
 export const TrafficPage = ({ t, prefs, update, mocks, serial, connected, searchRef, onMock, onReplay, onExport }: Props) => {
   const [query, setQuery] = useState('');
   const [method, setMethod] = useState('ALL');
-  const [host, setHost] = useState('ALL');
+  const [hostSel, setHostSel] = useState<string[]>([]);
   const [mockedOnly, setMockedOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'time', dir: -1 });
@@ -69,7 +70,7 @@ export const TrafficPage = ({ t, prefs, update, mocks, serial, connected, search
     const list = visibleBase.filter((e) => {
       if (!matchStatus(e, prefs.statusFilter)) return false;
       if (method !== 'ALL' && e.method !== method) return false;
-      if (host !== 'ALL' && e.host !== host) return false;
+      if (hostSel.length > 0 && !hostSel.includes(e.host)) return false;
       if (mockedOnly && !e.mockId) return false;
       if (!q) return true;
       return `${e.method} ${e.url} ${e.status ?? ''} ${e.reqBody ?? ''} ${e.resBody ?? ''}`.toLowerCase().includes(q);
@@ -90,7 +91,7 @@ export const TrafficPage = ({ t, prefs, update, mocks, serial, connected, search
       const y = val(b);
       return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
     });
-  }, [visibleBase, query, method, host, mockedOnly, prefs.statusFilter, sort]);
+  }, [visibleBase, query, method, hostSel, mockedOnly, prefs.statusFilter, sort]);
 
   const selected = t.traffic.find((e) => e.id === selectedId) ?? null;
   const errors = rows.filter((e) => e.error || (e.status ?? 0) >= 400).length;
@@ -181,7 +182,7 @@ export const TrafficPage = ({ t, prefs, update, mocks, serial, connected, search
 
   if (t.traffic.length === 0 && !connected) return <EmptyHero t={t} serial={serial} />;
 
-  const filtersActive = query || method !== 'ALL' || host !== 'ALL' || mockedOnly || prefs.statusFilter !== 'all';
+  const filtersActive = query || method !== 'ALL' || hostSel.length > 0 || mockedOnly || prefs.statusFilter !== 'all';
 
   const list = (
     <div className="tablewrap" style={gridStyle}>
@@ -206,7 +207,7 @@ export const TrafficPage = ({ t, prefs, update, mocks, serial, connected, search
             <p>{filtersActive ? 'Clear a filter to see more.' : t.paused ? 'Resume to see new calls.' : 'Use the app on your emulator. Calls appear here as they happen.'}</p>
           </div>
         )}
-        {rows.slice(0, 1500).map((e) => (
+        {rows.map((e) => (
           <div key={e.id} role="option" aria-selected={selectedId === e.id} className={`trow ${selectedId === e.id ? 'sel' : ''}`} onClick={() => setSelectedId(e.id)}>
             {cols.map((c) => cell(c.id, e))}
           </div>
@@ -240,14 +241,7 @@ export const TrafficPage = ({ t, prefs, update, mocks, serial, connected, search
             <option key={m}>{m}</option>
           ))}
         </select>
-        <select className="field sm hostsel" value={host} onChange={(e) => setHost(e.target.value)} aria-label="Host">
-          <option value="ALL">All hosts ({hosts.length})</option>
-          {hosts.map(([h, n]) => (
-            <option key={h} value={h}>
-              {h} ({n})
-            </option>
-          ))}
-        </select>
+        <HostPicker label="Hosts" items={hosts.map(([host, count]) => ({ host, count }))} selected={hostSel} onChange={setHostSel} allLabel={`all (${hosts.length})`} />
         <button className={mockedOnly ? 'chip on' : 'chip'} onClick={() => setMockedOnly(!mockedOnly)} title="Only calls handled by a mock">
           Mocked
         </button>

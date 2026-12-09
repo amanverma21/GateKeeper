@@ -1,6 +1,7 @@
 import { app, BrowserWindow } from 'electron';
 import { initAdb, disconnect, isConnected, restoreMacProxy } from './capture/controller';
 import { registerIpc } from './ipc';
+import { stopConsole } from './console/logs';
 import { mcpInfo, startMcp } from './mcp/host';
 import { getSettings } from './storage/store';
 import { createWindow, focusWindow, send } from './window';
@@ -16,6 +17,7 @@ app.on('second-instance', focusWindow);
 
 // Never leave a device or this Mac pointing at a dead proxy. Quit, Ctrl+C in the terminal and a system shutdown all restore first.
 let quitting = false;
+app.on('will-quit', stopConsole);
 app.on('before-quit', (e) => {
   if (quitting || !isConnected()) return;
   e.preventDefault();

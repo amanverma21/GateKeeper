@@ -400,3 +400,29 @@ select.field:disabled { opacity: 0.85; cursor: default; }
 .navitem.update { color: var(--accent); font-weight: 600; }
 .notes { max-height: 140px; overflow: auto; white-space: pre-wrap; font: 12px/1.5 var(--mono); color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin: 8px 0; user-select: text; }
 .hint.bad { color: var(--bad); }
+
+/* Hosts, console, analytics */
+.scope { display: grid; gap: 8px; padding: 12px 0 12px; border-bottom: 1px solid var(--border); }
+.scope .seg { width: 100%; } .scope .seg button { flex: 1; text-transform: none; white-space: nowrap; padding: 0 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.scope .hint { margin: 0; font-size: 11px; color: var(--text-3); line-height: 1.4; }
+.sidebar.collapsed .scope { display: none; }
+.hostmenu { width: 320px; padding: 8px; gap: 8px; max-height: 70vh; }
+.hostmenu .hint { font-size: 11px; color: var(--text-3); margin: 0; }
+.hostlist { max-height: 240px; overflow: auto; display: grid; }
+.hostlist .menuitem { padding: 4px 6px; }
+.hostname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+.hostadd { display: flex; gap: 6px; }
+.hostactions { display: flex; gap: 6px; flex-wrap: wrap; }
+.trow { content-visibility: auto; contain-intrinsic-size: auto 28px; }
+.logbody { flex: 1; overflow: auto; font: 12px/1.55 var(--mono); user-select: text; background: var(--surface); }
+.logrow { display: grid; grid-template-columns: 92px 18px 150px 1fr; gap: 8px; padding: 1px 12px; border-bottom: 1px solid transparent; white-space: pre-wrap; word-break: break-word; content-visibility: auto; contain-intrinsic-size: auto 20px; }
+.logrow:hover { background: var(--hover); }
+.logrow .lt { color: var(--text-3); } .logrow .ltag { color: var(--info); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logrow .ll { font-weight: 700; text-align: center; }
+.lv-W .ll, .lv-W .lm { color: var(--warn); } .lv-E .ll, .lv-E .lm, .lv-F .ll, .lv-F .lm { color: var(--bad); } .lv-V .lm, .lv-D .lm { color: var(--text-2); }
+.live-tag { color: var(--accent); }
+.arow { display: grid; grid-template-columns: 84px 112px 1fr 110px; align-items: center; gap: 10px; }
+.ptag { color: #fff; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; text-align: center; white-space: nowrap; }
+.pdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 2px; }
+.aname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.akind { font-style: normal; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-right: 6px; }

@@ -11,7 +11,7 @@ interface StoreData {
 }
 
 const DEFAULTS: StoreData = {
-  settings: { adbPath: '', port: PROXY_PORT_BASE, caInstalledOn: [], mcpEnabled: true, mcpPort: MCP_PORT_BASE, checkUpdates: true },
+  settings: { adbPath: '', port: PROXY_PORT_BASE, caInstalledOn: [], mcpEnabled: true, mcpPort: MCP_PORT_BASE, checkUpdates: true, scopeMode: 'all', scopeHosts: [] },
   mocks: [],
 };
 

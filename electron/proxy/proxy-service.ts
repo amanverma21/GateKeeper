@@ -1,6 +1,7 @@
 import * as mockttp from 'mockttp';
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
+import zlib from 'node:zlib';
 import type { MockRule, NetworkConditions, TrafficEntry } from '../../shared/types';
 import type { CaPair } from '../security/ca';
 
@@ -28,11 +29,27 @@ interface BodyLike {
   getDecodedBuffer(): Promise<Buffer | undefined>;
 }
 
-const readBody = async (body: BodyLike, headers: Record<string, string>): Promise<{ text?: string; binary: boolean; size: number; image?: string }> => {
+// Analytics SDKs that send binary batches. The raw bytes are kept (base64) so the Analytics page can decode them.
+const RAW_HOSTS = /app-measurement\.com/i;
+
+const readBody = async (body: BodyLike, headers: Record<string, string>, keepRaw = false): Promise<{ text?: string; binary: boolean; size: number; image?: string; raw?: string }> => {
   try {
-    const buf = await body.getDecodedBuffer();
+    let buf = await body.getDecodedBuffer();
     if (!buf || buf.length === 0) return { binary: false, size: 0 };
-    if (!isTextual(headers)) {
+    // Some SDKs gzip the body themselves without saying so in the headers (for example PostHog's gzip-js).
+    if (buf.length > 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
+      try {
+        buf = zlib.gunzipSync(buf);
+      } catch {
+        // not gzip after all
+      }
+    }
+    if (keepRaw && buf.length < 256 * 1024) {
+      const text = buf.toString('utf8');
+      // Binary when it is not clean text.
+      if (text.includes('\uFFFD') || text.includes('\u0000')) return { binary: true, size: buf.length, raw: buf.toString('base64') };
+    }
+    if (!isTextual(headers) && !(buf.length > 2 && buf[0] === 0x7b)) {
       const ct = (headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
       const image = ct.startsWith('image/') && buf.length < 1.5 * 1024 * 1024 ? `data:${ct};base64,${buf.toString('base64')}` : undefined;
       return { binary: true, size: buf.length, image };
@@ -80,6 +97,7 @@ const listenOnLoopback = async <T>(start: () => Promise<T>): Promise<T> => {
 
 export interface ProxyEvents {
   onTraffic(entry: TrafficEntry): void;
+  onPassthroughHost(host: string): void;
   onHttpsDecrypted(): void;
   onTlsError(host?: string): void;
 }
@@ -120,9 +138,16 @@ export class ProxyService {
     this.events.onTraffic({ ...e });
   }
 
-  async start(port: number): Promise<void> {
+  /** `inspectHosts`: when given, only these hosts (wildcards allowed, e.g. *.example.com) are decrypted; every other HTTPS host is tunnelled untouched, so browsers and other apps keep working. */
+  async start(port: number, inspectHosts: string[] = []): Promise<void> {
     if (this.server) return;
-    const server = mockttp.getLocal({ https: { key: this.ca.key, cert: this.ca.cert } });
+    const server = mockttp.getLocal({
+      https: {
+        key: this.ca.key,
+        cert: this.ca.cert,
+        ...(inspectHosts.length > 0 ? { tlsInterceptOnly: inspectHosts.map((hostname) => ({ hostname })) } : {}),
+      },
+    });
 
     await server.on('request-initiated', (req) => {
       const url = req.url;
@@ -156,8 +181,9 @@ export class ProxyService {
     await server.on('request', async (req) => {
       const e = this.entries.get(req.id);
       if (!e) return;
-      const b = await readBody(req.body, e.reqHeaders);
+      const b = await readBody(req.body, e.reqHeaders, RAW_HOSTS.test(e.host));
       e.reqBody = b.text;
+      e.reqBodyB64 = b.raw;
       e.reqBodyBinary = b.binary;
       this.emit(e);
     });
@@ -188,6 +214,11 @@ export class ProxyService {
       e.durationMs = Date.now() - e.startedAt;
       this.emit(e);
       this.forget(req.id);
+    });
+
+    await server.on('tls-passthrough-opened', (ev) => {
+      const host = (ev as { hostname?: string }).hostname;
+      if (host) this.events.onPassthroughHost(host);
     });
 
     await server.on('tls-client-error', (err) => {

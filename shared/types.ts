@@ -30,6 +30,7 @@ export interface TrafficEntry {
   reqHeaders: Record<string, string>;
   reqBody?: string;
   reqBodyBinary?: boolean;
+  reqBodyB64?: string; // raw request body, kept only for binary analytics batches (Firebase)
   resHeaders?: Record<string, string>;
   resBody?: string;
   resBodyBinary?: boolean;
@@ -81,6 +82,8 @@ export interface Settings {
   mcpEnabled: boolean;
   mcpPort: number;
   checkUpdates: boolean; // look for a newer version on GitHub at start
+  scopeMode: 'all' | 'selected'; // which HTTPS hosts are decrypted
+  scopeHosts: string[]; // used when scopeMode is 'selected'; wildcards allowed (*.example.com)
   mcpToken?: string; // never sent to the window; see McpInfo.token
   // Mac proxy values saved while an iOS simulator is being captured, so they can be restored even after a crash.
   iosProxyBackup?: Record<string, { web: SavedProxy; secure: SavedProxy }>;
@@ -104,6 +107,21 @@ export interface UpdateDownload {
   error?: string;
 }
 
+export interface LogLine {
+  id: number;
+  time: string; // HH:MM:SS.mmm
+  level: 'V' | 'D' | 'I' | 'W' | 'E' | 'F';
+  tag: string; // Android tag, or the iOS process / ReactNativeJS
+  pid: number;
+  text: string;
+}
+
+export interface ConsoleStart {
+  ok: boolean;
+  error?: string;
+  lines: LogLine[];
+}
+
 export interface McpInfo {
   enabled: boolean;
   running: boolean;
@@ -120,6 +138,9 @@ export interface ProxyStatus {
   proxyAddress?: string;
   httpsTrusted: boolean | null; // null = unknown yet
   trustedSerials: string[]; // devices known to trust the certificate
+  scopeMode: 'all' | 'selected';
+  scopeHosts: string[];
+  otherHosts: string[]; // HTTPS hosts tunnelled without being inspected (only in 'selected' mode)
   tlsErrors: number;
   conditions: NetworkConditions;
 }
@@ -197,6 +218,12 @@ export interface GateKeeperApi {
   refreshDevices(): Promise<DeviceInfo[]>;
   connect(serial: string): Promise<{ ok: boolean; error?: string }>;
   disconnect(): Promise<{ ok: boolean; error?: string }>;
+  consoleStart(serial: string): Promise<ConsoleStart>;
+  consoleStop(): Promise<void>;
+  consoleClear(): Promise<void>;
+  onConsole(cb: (lines: LogLine[]) => void): () => void;
+  onConsoleState(cb: (device: string) => void): () => void;
+  setScope(mode: 'all' | 'selected', hosts: string[]): Promise<void>;
   checkCA(serial: string): Promise<boolean | null>;
   installCA(serial: string): Promise<{ ok: boolean; error?: string }>;
   setAdbPath(path: string): Promise<Snapshot>;

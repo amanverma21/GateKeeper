@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DeviceInfo, McpInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, Settings, StepProgress, TrafficEntry, UpdateDownload, UpdateInfo } from '../../shared/types';
+import type { DeviceInfo, McpInfo, MockRule, NetworkConditions, ProxyStatus, ReplayRequest, Settings, LogLine, StepProgress, TrafficEntry, UpdateDownload, UpdateInfo } from '../../shared/types';
 
 
 export const useGateKeeper = () => {
@@ -16,6 +16,9 @@ export const useGateKeeper = () => {
   const [steps, setSteps] = useState<StepProgress[]>([]);
   const [busy, setBusy] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; text: string; kind: 'ok' | 'error' }[]>([]);
+  const [logs, setLogs] = useState<LogLine[]>([]);
+  const [logDevice, setLogDevice] = useState('');
+  const [logError, setLogError] = useState('');
   const [version, setVersion] = useState('');
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [updateDl, setUpdateDl] = useState<UpdateDownload | null>(null);
@@ -64,6 +67,8 @@ export const useGateKeeper = () => {
     });
     const offStatus = api.onStatus(setStatus);
     const offUpdate = api.onUpdateDownload(setUpdateDl);
+    const offLogs = api.onConsole((batch) => setLogs((prev) => [...prev, ...batch].slice(-50000)));
+    const offLogState = api.onConsoleState(setLogDevice);
     void api.appVersion().then(setVersion);
     const offMocks = api.onMocks(setMocks);
     const offMcp = api.onMcp(setMcp);
@@ -94,6 +99,8 @@ export const useGateKeeper = () => {
       offCleared();
       offProgress();
       offUpdate();
+      offLogs();
+      offLogState();
       window.clearInterval(poll);
     };
   }, [applySnapshot]);
@@ -106,6 +113,23 @@ export const useGateKeeper = () => {
     if (settings?.checkUpdates !== false) void checkUpdate(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+  const startConsole = async (serial: string) => {
+    setLogError('');
+    const r = await window.gatekeeper.consoleStart(serial);
+    if (r.ok) {
+      setLogs(r.lines);
+      setLogDevice(serial);
+    } else setLogError(r.error ?? 'Could not read the device log');
+  };
+  const stopConsole = async () => {
+    await window.gatekeeper.consoleStop();
+    setLogDevice('');
+  };
+  const clearConsole = () => {
+    void window.gatekeeper.consoleClear();
+    setLogs([]);
+  };
+  const setScope = (mode: 'all' | 'selected', hosts: string[]) => void window.gatekeeper.setScope(mode, hosts);
   const setCheckUpdates = (enabled: boolean) => {
     setSettings((s) => (s ? { ...s, checkUpdates: enabled } : s));
     void window.gatekeeper.setCheckUpdates(enabled);
@@ -188,7 +212,7 @@ export const useGateKeeper = () => {
   return {
     ready, mcp, iosIssue, canCapture, setMcpEnabled, adbFound, adbPath, devices, status, settings, mocks, traffic, steps, busy,
     toasts, toast, setConditions, replay, paused, setPaused, importTraffic, downloadAdb,
-    connect, disconnect, installCA, checkCA, version, update, updateDl, checking, checkUpdate, downloadUpdate, setCheckUpdates, clear, saveMock, deleteMock, importMocks, changeAdbPath,
+    connect, disconnect, installCA, checkCA, version, update, updateDl, checking, checkUpdate, downloadUpdate, setCheckUpdates, logs, logDevice, logError, startConsole, stopConsole, clearConsole, setScope, clear, saveMock, deleteMock, importMocks, changeAdbPath,
     clearSteps: () => setSteps([]),
   };
 };

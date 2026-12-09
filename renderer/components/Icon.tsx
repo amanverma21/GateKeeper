@@ -1,4 +1,6 @@
 const PATHS: Record<string, string> = {
+  terminal: 'M4 17l6-6-6-6 M12 19h8',
+  chart: 'M18 20V10 M12 20V4 M6 20v-6',
   activity: 'M22 12h-4l-3 9L9 3l-3 9H2',
   layers: 'M12 2 2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5',
   gauge: 'M12 14l4-4 M3.34 19a10 10 0 1 1 17.32 0',

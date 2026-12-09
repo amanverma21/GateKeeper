@@ -5,6 +5,8 @@ import { usePrefs } from './lib/prefs';
 import { Sidebar, type Page } from './components/Sidebar';
 import { TrafficPage } from './components/TrafficPage';
 import { MocksPage } from './components/MocksPage';
+import { ConsolePage } from './components/ConsolePage';
+import { AnalyticsPage } from './components/AnalyticsPage';
 import { NetworkPage } from './components/NetworkPage';
 import { EmulatorPanel } from './components/EmulatorPanel';
 import { Icon } from './components/Icon';
@@ -16,7 +18,7 @@ import { Activity, ShortcutsOverlay, Toasts } from './components/Overlays';
 import { blankMock, mockFromEntry, mod, toHar } from './lib/utils';
 import { applyTheme, THEMES } from './lib/themes';
 
-const TITLES: Record<Page, string> = { traffic: 'Traffic', mocks: 'Mocks', network: 'Network conditions', settings: 'Settings' };
+const TITLES: Record<Page, string> = { traffic: 'Traffic', console: 'Console', analytics: 'Analytics', mocks: 'Mocks', network: 'Network conditions', settings: 'Settings' };
 
 export const App = () => {
   const t = useGateKeeper();
@@ -64,9 +66,11 @@ export const App = () => {
   const commands: Command[] = [
     { id: 'toggle', label: connected ? 'Stop capturing and restore device' : 'Start capturing', icon: connected ? 'stop' : 'play', keys: `${mod()}↵`, run: toggleCapture },
     { id: 'traffic', label: 'Go to Traffic', icon: 'activity', keys: `${mod()}1`, run: () => setPage('traffic') },
-    { id: 'mocks', label: 'Go to Mocks', icon: 'layers', keys: `${mod()}2`, run: () => setPage('mocks') },
-    { id: 'network', label: 'Go to Network conditions', icon: 'gauge', keys: `${mod()}3`, run: () => setPage('network') },
-    { id: 'settings', label: 'Go to Settings', icon: 'sliders', keys: `${mod()}4`, run: () => setPage('settings') },
+    { id: 'console', label: 'Go to Console', icon: 'terminal', keys: `${mod()}2`, run: () => setPage('console') },
+    { id: 'analytics', label: 'Go to Analytics', icon: 'chart', keys: `${mod()}3`, run: () => setPage('analytics') },
+    { id: 'mocks', label: 'Go to Mocks', icon: 'layers', keys: `${mod()}4`, run: () => setPage('mocks') },
+    { id: 'network', label: 'Go to Network conditions', icon: 'gauge', keys: `${mod()}5`, run: () => setPage('network') },
+    { id: 'settings', label: 'Go to Settings', icon: 'sliders', keys: `${mod()}6`, run: () => setPage('settings') },
     { id: 'filter', label: 'Filter traffic', icon: 'search', keys: `${mod()}F`, run: focusSearch },
     { id: 'clear', label: 'Clear traffic', icon: 'trash', keys: `${mod()}L`, run: t.clear },
     { id: 'har', label: 'Export traffic as HAR', icon: 'download', keys: `${mod()}E`, run: () => void exportHar() },
@@ -97,7 +101,7 @@ export const App = () => {
       else if (m && e.key.toLowerCase() === 'f') run('filter');
       else if (m && e.key.toLowerCase() === 'l') run('clear');
       else if (m && e.key.toLowerCase() === 'e') run('har');
-      else if (m && ['1', '2', '3', '4'].includes(e.key)) run(['traffic', 'mocks', 'network', 'settings'][Number(e.key) - 1]);
+      else if (m && ['1', '2', '3', '4', '5', '6'].includes(e.key)) run(['traffic', 'console', 'analytics', 'mocks', 'network', 'settings'][Number(e.key) - 1]);
       else if (!typing && !m && e.key === '/') run('filter');
       else if (!typing && !m && e.key === '?') { e.preventDefault(); setShortcuts(true); }
       else if (e.key === 'Escape') { setPalette(false); setShortcuts(false); }
@@ -158,6 +162,8 @@ export const App = () => {
               onExport={() => void exportHar()}
             />
           )}
+          {page === 'console' && <ConsolePage t={t} serial={serial} />}
+          {page === 'analytics' && <AnalyticsPage t={t} prefs={prefs} update={update} />}
           {page === 'mocks' && <MocksPage t={t} onEdit={setEditing} />}
           {page === 'network' && <NetworkPage t={t} />}
           {page === 'settings' && <SettingsPage t={t} prefs={prefs} update={update} resetPrefs={reset} serial={serial} showShortcuts={() => setShortcuts(true)} />}

@@ -8,7 +8,8 @@ import { caCertPath, loadOrCreateCA } from './security/ca';
 import { getMocks, updateSettings } from './storage/store';
 import { clearTraffic } from './capture/traffic';
 import { replay } from './capture/replay';
-import { connect, deleteMockRule, disconnect, getAdb, initAdb, checkCert, installCert, listDevices, progress, replaceMocks, saveMockRule, setConditions, snapshot, toolsDir } from './capture/controller';
+import { connect, deleteMockRule, disconnect, getAdb, initAdb, checkCert, installCert, setScope, listDevices, progress, replaceMocks, saveMockRule, setConditions, snapshot, toolsDir } from './capture/controller';
+import { clearConsole, startConsole, stopConsole } from './console/logs';
 import { mcpInfo, startMcp, stopMcp } from './mcp/host';
 import { mainWindow } from './window';
 import type { MockRule, NetworkConditions, ReplayRequest } from '../shared/types';
@@ -40,6 +41,14 @@ export const registerIpc = (): void => {
   ipcMain.handle('disconnect', disconnect);
   ipcMain.handle('checkCA', (_e, serial: string) => checkCert(String(serial)));
   ipcMain.handle('installCA', (_e, serial: string) => installCert(serial));
+  ipcMain.handle('consoleStart', async (_e, serial: string) => {
+    const dev = (await listDevices()).find((d) => d.serial === String(serial));
+    if (!dev) return { ok: false, error: 'That device is not available.', lines: [] };
+    return startConsole(getAdb(), dev.serial, dev.platform === 'ios' ? 'ios' : 'android');
+  });
+  ipcMain.handle('consoleStop', stopConsole);
+  ipcMain.handle('consoleClear', clearConsole);
+  ipcMain.handle('setScope', (_e, mode: 'all' | 'selected', hosts: string[]) => setScope(mode, Array.isArray(hosts) ? hosts : []));
   ipcMain.handle('setConditions', (_e, c: NetworkConditions) => setConditions(c));
   ipcMain.handle('clearTraffic', clearTraffic);
   ipcMain.handle('replay', (_e, req: ReplayRequest) => replay(req));

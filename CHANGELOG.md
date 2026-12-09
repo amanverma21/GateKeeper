@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+- Console page: live Android logcat and iOS Simulator logs with level filter, "JS only" (React Native), search, follow, copy and save.
+- Analytics page: events your SDKs send (Mixpanel, CleverTap, AppsFlyer, PostHog, Amplitude, Segment, Firebase, GA4, Facebook), grouped by provider with a detail view and JSON export. Parsing is best-effort; Firebase binary batches are decoded without a schema.
+- Decrypt HTTPS: choose "Selected" hosts to decrypt only those; everything else is tunnelled untouched, so browsers and apps that pin certificates keep working. Includes an SDK hosts preset.
+- Traffic: filter by several hosts at once; no row limit.
+- Shortcuts are now Cmd/Ctrl+1-6 (Traffic, Console, Analytics, Mocks, Network, Settings).
+- Narrow and collapsed sidebar no longer break the layout.
+
 ## 0.1.9
 - Clearer MCP error when a client connects without the access token (it no longer looks like an OAuth problem), and a README hint.
 
